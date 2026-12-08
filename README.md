@@ -44,7 +44,7 @@ names. The original uploads (`Tank_Arena.html`, `tankV.zip`) were not modified.
 | deepseek | `deepseek1017-big-v1.js`, `deepseek1017-big-v2.js`, `deepseek1017-v3.js`, `deepseek1017-v4.js`, `deepseek1017-v5.js`, `deepseek1017-v6.5.js`, `deepseek1017-v7.js`, `deepseek1017-v8.js`, `deepseek1017-v9.js` |
 | dobao | `dobao-v1.js` |
 | fable | `fable-5.2-v1.js`, `fable-5.2-v2.js` (plus `fable-5.2-training-plan.md`, `myadvise.txt`, `rivals/`, `harness/`) |
-| gemini | `gemini-hydrogen-v12.js`, `gemini-hydrogen-v17.js`, `gemini-hydrogen-v20.js`, `gemini-hydrogen-v21.txt`, `gemini-hydrogen-v22.txt`, `gemini-hydrogen-v23.txt`, `gemini-hydrogen-v30.txt`, `gemini-hydrogen-v35.txt`, `gemini-hydrogen-v45.txt`, `gemini-hydrogen-v50.txt`, `gemini-hydrogen-v55.txt` |
+| gemini | `gemini-hydrogen-v12.js`, `gemini-hydrogen-v13.js`, `gemini-hydrogen-v17.js`, `gemini-hydrogen-v20.js`, `gemini-hydrogen-v21.txt`, `gemini-hydrogen-v22.txt`, `gemini-hydrogen-v23.txt`, `gemini-hydrogen-v30.txt`, `gemini-hydrogen-v35.txt`, `gemini-hydrogen-v45.txt`, `gemini-hydrogen-v50.txt`, `gemini-hydrogen-v55.txt` |
 | glm | `glm-5.4-v4.js` |
 | gpt | `gpt-6astra-v8-1.js` |
 | haiku | `haiku-5-5-v5.js`, `haiku-5-5-v10.js`, `haiku-5-5-v13c.js` |
@@ -53,12 +53,11 @@ names. The original uploads (`Tank_Arena.html`, `tankV.zip`) were not modified.
 | qwen | `qwen-3.8-max-v12.js` |
 
 `.txt` files under `bots/gemini/` are kept as `.txt`, as uploaded — they are
-bot code saved as text. The Gemini Hydrogen V13 file was **not** pushed: the
-uploaded `Gemini HydrogenV13(1).js` is not a plain JS file but a Google Docs
+bot code saved as text. The Gemini Hydrogen V13 file was originally a Google Docs
 “MHTML snapshot” saved by the browser (`Saved by Blink`, with an embedded
-PNG), so it is not valid UTF-8 text and the GitHub push tool rejects it. Its
-bot code lives inside that document as HTML-escaped text; re-export it as a
-plain `.js` file to add it later.
+PNG), not a plain JS file; it was cleaned by extracting the code from the
+document body, unescaping HTML entities and restoring line breaks
+(`bots/gemini/gemini-hydrogen-v13.js`, 1,073 lines, `node --check` passes).
 
 One duplicate was removed: the top-level `Fable 5.2bot(V1)(1).js` in the zip
 was byte-identical to `fable的东西/Fable 5.2bot(V1)(1).js` (89,490 bytes,
