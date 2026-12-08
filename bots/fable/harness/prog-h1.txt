@@ -1,0 +1,13 @@
+920/960 1921s
+harness/snap/V2h.js:V1 grand n80 34-25 to18
+harness/snap/V2h.js:V1 small n80 38-32 to10
+harness/snap/V2h.js:C grand n80 54-16 to9
+harness/snap/V2h.js:C small n80 49-21 to10
+harness/snap/V2h.js@RESERVE=1:V1 grand n80 33-31 to15
+harness/snap/V2h.js@RESERVE=1:V1 small n80 35-34 to11
+harness/snap/V2h.js@RSVL=0.25:V1 grand n80 33-31 to16
+harness/snap/V2h.js@RSVL=0.25:V1 small n80 35-33 to12
+harness/snap/V2h.js@RSVA=0.8:V1 grand n80 39-25 to16
+harness/snap/V2h.js@RSVA=0.8:V1 small n80 45-21 to13
+harness/snap/V2h.js:A:B:C grand n80 41-5-0-14 to18
+harness/snap/V2h.js:A:B:C small n40 27-2-0-6 to4

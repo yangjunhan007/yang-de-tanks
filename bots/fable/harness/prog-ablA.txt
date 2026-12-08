@@ -1,0 +1,7 @@
+200/240 259s
+harness/snap/V2e.js:A grand n40 27-7 to5
+harness/snap/V2e.js@ADV=0:A grand n40 34-4 to2
+harness/snap/V2e.js@LOB=0:A grand n40 30-5 to5
+harness/snap/V2e.js@PEEK=0:A grand n40 33-4 to2
+harness/snap/V2e.js@ADV=0;LOB=0;PEEK=0:A grand n36 31-3 to2
+harness/snap/V2e.js@CQ=0:A grand n4 3-1 to0

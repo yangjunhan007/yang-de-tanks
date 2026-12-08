@@ -1,0 +1,25 @@
+920/960 861s
+harness/snap/V2e.js:C grand n40 23-10 to7
+harness/snap/V2e.js:C small n40 23-13 to4
+harness/snap/V2e.js:V1 grand n40 10-17 to13
+harness/snap/V2e.js:V1 small n40 17-17 to6
+harness/snap/V2e.js@ADV=0:C grand n40 20-10 to10
+harness/snap/V2e.js@ADV=0:C small n40 21-9 to8
+harness/snap/V2e.js@ADV=0:V1 grand n40 18-14 to8
+harness/snap/V2e.js@ADV=0:V1 small n40 15-18 to7
+harness/snap/V2e.js@LOB=0:C grand n40 17-6 to16
+harness/snap/V2e.js@LOB=0:C small n40 19-15 to6
+harness/snap/V2e.js@LOB=0:V1 grand n40 17-14 to9
+harness/snap/V2e.js@LOB=0:V1 small n40 10-19 to10
+harness/snap/V2e.js@PEEK=0:C grand n40 17-11 to11
+harness/snap/V2e.js@PEEK=0:C small n40 26-9 to5
+harness/snap/V2e.js@PEEK=0:V1 grand n40 19-14 to7
+harness/snap/V2e.js@PEEK=0:V1 small n40 16-19 to4
+harness/snap/V2e.js@ADV=0;LOB=0;PEEK=0:C grand n40 20-9 to11
+harness/snap/V2e.js@ADV=0;LOB=0;PEEK=0:C small n40 21-12 to6
+harness/snap/V2e.js@ADV=0;LOB=0;PEEK=0:V1 grand n40 12-16 to12
+harness/snap/V2e.js@ADV=0;LOB=0;PEEK=0:V1 small n40 16-19 to5
+harness/snap/V2e.js@CQ=0:C grand n40 21-13 to6
+harness/snap/V2e.js@CQ=0:C small n40 22-10 to8
+harness/snap/V2e.js@CQ=0:V1 grand n35 12-16 to7
+harness/snap/V2e.js@CQ=0:V1 small n5 2-3 to0

@@ -1,0 +1,9 @@
+280/320 314s
+harness/snap/V2g.js:C grand n40 26-5 to9
+harness/snap/V2g.js:C small n40 24-10 to5
+harness/snap/V2g.js:V1 grand n40 15-17 to7
+harness/snap/V2g.js:V1 small n40 17-18 to5
+harness/snap/V2g.js:A:B:C grand n40 20-2-0-11 to6
+harness/snap/V2g.js:A:B:C small n40 24-1-0-8 to7
+harness/snap/V2g.js:A grand n35 31-3 to1
+harness/snap/V2g.js:A small n5 5-0 to0

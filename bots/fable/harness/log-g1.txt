@@ -1,0 +1,46 @@
+
+== harness/snap/V2g.js:C · grand · 40 rounds ==
+harness/snap/V2g.js win  26 ( 65.0%) kills  25 deaths   5 self 0 shots  1644 avg 4.41ms max 55.3 over20 169 err 0 died:{"bullet":5} picks:{"laser":6,"homing":6,"shield":6,"rapid":4,"frag":2,"triple":1} used:{"laser":5,"homing":6,"rapid":55,"frag":1,"triple":4}
+C        win   5 ( 12.5%) kills   5 deaths  26 self 1 shots  1645 avg 0.98ms max 49.9 over20 13 err 0 died:{"bullet":19,"laser":5,"homing":1,"self-mine":1} picks:{"rapid":1,"frag":3,"triple":2,"shield":5,"mine":3,"homing":1} used:{"rapid":21,"frag":3,"mine":3,"triple":5,"homing":1}
+timeouts 9 draws 0
+
+== harness/snap/V2g.js:C · small · 40 rounds ==
+harness/snap/V2g.js win  24 ( 60.0%) kills  24 deaths  11 self 0 shots  1321 avg 3.64ms max 33.1 over20 14 err 0 died:{"bullet":9,"laser":2} picks:{"shield":3,"laser":5,"triple":1,"homing":3,"rapid":3,"frag":4} used:{"laser":5,"homing":3,"rapid":41,"frag":4}
+C        win  10 ( 25.0%) kills  11 deaths  25 self 1 shots  1349 avg 0.98ms max 16.6 over20 0 err 0 died:{"bullet":18,"laser":5,"self-bullet":1,"homing":1} picks:{"frag":1,"triple":2,"homing":1,"rapid":2,"mine":1,"laser":2,"shield":1} used:{"triple":3,"homing":1,"rapid":28,"mine":1,"laser":2}
+timeouts 5 draws 1
+
+== harness/snap/V2g.js:V1 · grand · 40 rounds ==
+harness/snap/V2g.js win  15 ( 37.5%) kills  15 deaths  18 self 0 shots  1483 avg 4.37ms max 32.0 over20 48 err 0 died:{"frag":1,"bullet":17} picks:{"shield":2,"laser":3,"triple":2} used:{"laser":3,"triple":16}
+V1       win  17 ( 42.5%) kills  18 deaths  16 self 1 shots  1320 avg 3.86ms max 16.7 over20 0 err 0 died:{"bullet":12,"laser":3,"self-bullet":1} picks:{"frag":3,"rapid":2,"homing":2,"laser":1} used:{"frag":2,"rapid":10,"homing":1}
+timeouts 7 draws 1
+
+== harness/snap/V2g.js:V1 · small · 40 rounds ==
+harness/snap/V2g.js win  17 ( 42.5%) kills  15 deaths  18 self 0 shots  1322 avg 3.60ms max 35.9 over20 3 err 0 died:{"laser":3,"bullet":15} picks:{"triple":3,"homing":3,"frag":1,"rapid":2,"shield":1,"laser":1} used:{"triple":19,"homing":3,"rapid":49,"laser":1}
+V1       win  18 ( 45.0%) kills  18 deaths  17 self 2 shots  1104 avg 3.32ms max 28.3 over20 5 err 0 died:{"bullet":13,"self-bullet":2,"homing":1,"laser":1} picks:{"laser":3,"shield":5,"rapid":3,"frag":2,"triple":2,"homing":3} used:{"laser":3,"rapid":29,"frag":2,"homing":2,"triple":9}
+timeouts 5 draws 0
+
+== harness/snap/V2g.js:A:B:C · grand · 40 rounds ==
+harness/snap/V2g.js win  20 ( 50.0%) kills  55 deaths  15 self 1 shots  1767 avg 4.59ms max 28.7 over20 18 err 0 died:{"laser":4,"bullet":10,"self-bullet":1} picks:{"rapid":3,"laser":4,"frag":3,"triple":2,"homing":6,"shield":2} used:{"laser":4,"rapid":20,"frag":3,"triple":13,"homing":6}
+A        win   2 (  5.0%) kills  20 deaths  37 self 2 shots   628 avg 10.29ms max 83.8 over20 3193 err 0 died:{"bullet":32,"self-bullet":2,"homing":2,"laser":1} picks:{"shield":3,"laser":2,"homing":3,"rapid":1,"mine":3} used:{"laser":2,"homing":3,"rapid":18,"mine":3}
+B        win   0 (  0.0%) kills   1 deaths  39 self 0 shots    12 avg 0.83ms max 10.6 over20 0 err 0 died:{"bullet":39} picks:{"triple":2,"shield":2,"mine":1} used:{"mine":1}
+C        win  11 ( 27.5%) kills  35 deaths  23 self 0 shots  1884 avg 1.05ms max 17.0 over20 0 err 0 died:{"bullet":18,"laser":3,"frag":1,"homing":1} picks:{"laser":2,"rapid":4,"triple":1,"shield":2,"homing":2,"mine":2,"frag":2} used:{"laser":2,"rapid":47,"triple":7,"homing":2,"mine":2,"frag":2}
+timeouts 6 draws 1
+
+== harness/snap/V2g.js:A:B:C · small · 40 rounds ==
+harness/snap/V2g.js win  24 ( 60.0%) kills  60 deaths   9 self 0 shots  1558 avg 3.71ms max 32.4 over20 4 err 0 died:{"laser":1,"bullet":8} picks:{"homing":3,"rapid":5,"triple":6,"frag":1,"shield":5,"laser":4} used:{"rapid":70,"homing":1,"triple":46,"frag":1,"laser":4}
+A        win   1 (  2.5%) kills  14 deaths  38 self 0 shots   825 avg 10.37ms max 63.4 over20 3090 err 0 died:{"bullet":36,"laser":1,"frag":1} picks:{"mine":3,"shield":3,"triple":2,"rapid":3,"frag":1,"laser":1} used:{"mine":2,"rapid":30,"laser":1,"triple":9}
+B        win   0 (  0.0%) kills   0 deaths  40 self 0 shots    30 avg 0.72ms max 7.4 over20 0 err 0 died:{"bullet":40} picks:{"triple":1,"mine":1} used:{"mine":1}
+C        win   8 ( 20.0%) kills  37 deaths  26 self 2 shots  1424 avg 1.14ms max 17.1 over20 0 err 0 died:{"self-bullet":2,"bullet":22,"laser":2} picks:{"laser":1,"triple":4,"frag":2,"homing":1,"shield":3,"rapid":3,"mine":1} used:{"laser":1,"triple":24,"frag":2,"homing":1,"mine":1,"rapid":19}
+timeouts 7 draws 0
+
+== harness/snap/V2g.js:A · grand · 40 rounds ==
+harness/snap/V2g.js win  35 ( 87.5%) kills  34 deaths   3 self 0 shots  1191 avg 3.95ms max 30.0 over20 84 err 0 died:{"bullet":2,"laser":1} picks:{"frag":1,"shield":4,"laser":4,"rapid":4,"triple":2,"homing":1} used:{"rapid":60,"triple":8,"homing":1,"laser":3}
+A        win   3 (  7.5%) kills   3 deaths  35 self 1 shots   769 avg 8.35ms max 81.8 over20 2956 err 0 died:{"bullet":30,"self-bullet":1,"homing":1,"laser":3} picks:{"homing":1,"laser":1,"shield":2,"triple":2,"frag":1,"mine":2,"rapid":2} used:{"homing":1,"laser":1,"mine":2,"rapid":10}
+timeouts 2 draws 0
+
+== harness/snap/V2g.js:A · small · 40 rounds ==
+harness/snap/V2g.js win  34 ( 85.0%) kills  32 deaths   5 self 0 shots   821 avg 3.00ms max 20.6 over20 2 err 0 died:{"bullet":5} picks:{"frag":1,"homing":3,"shield":5,"laser":3,"triple":3} used:{"homing":2,"laser":3,"triple":4}
+A        win   5 ( 12.5%) kills   5 deaths  34 self 2 shots   556 avg 9.33ms max 59.1 over20 3103 err 0 died:{"bullet":29,"self-bullet":2,"laser":3} picks:{"laser":1,"mine":1,"triple":1,"rapid":1,"frag":1,"homing":1,"shield":1} used:{"laser":1,"triple":7,"rapid":19,"homing":1}
+timeouts 1 draws 0
+
+Elapsed 348.0s with 18 procs
