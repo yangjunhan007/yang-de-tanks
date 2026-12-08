@@ -1,0 +1,2801 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Tank Arena</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: the broadcast frame (arena + scoreboard) is the hero. On wide screens a tabbed panel sits beside it, on phones it stacks below. */
+:root {
+  --bg: #eef0f4; --surface: #ffffff; --surface-2: #f5f6f9; --ink: #1b2030; --ink-2: #566074; --line: #dde1e8; --line-2: #eceef3;
+  --accent: #1b2030; --accent-ink: #ffffff; --ok: #1d7f46; --warn: #a96a0c; --bad: #c0352b; --focus: #3b6fe0;
+  --ok-bg: #e5f4ea; --warn-bg: #fbf0dc; --bad-bg: #fbe7e5;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1117; --surface: #171b24; --surface-2: #1d222d; --ink: #e9ecf3; --ink-2: #9aa3b5; --line: #2a303d; --line-2: #222836;
+    --accent: #e9ecf3; --accent-ink: #11141b; --ok: #52c57f; --warn: #e3b04b; --bad: #f0746a; --focus: #7d9cff;
+    --ok-bg: #16301f; --warn-bg: #33270f; --bad-bg: #35191a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1117; --surface: #171b24; --surface-2: #1d222d; --ink: #e9ecf3; --ink-2: #9aa3b5; --line: #2a303d; --line-2: #222836;
+  --accent: #e9ecf3; --accent-ink: #11141b; --ok: #52c57f; --warn: #e3b04b; --bad: #f0746a; --focus: #7d9cff;
+  --ok-bg: #16301f; --warn-bg: #33270f; --bad-bg: #35191a; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: radial-gradient(1200px 500px at 50% -140px, rgba(59,111,224,.06), transparent 60%), var(--bg); color: var(--ink);
+  font-family: var(--sans); font-size: 14px; line-height: 1.55;
+  padding-block: 16px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  -webkit-text-size-adjust: 100%;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+.app { max-width: 1240px; margin: 0 auto; display: grid; gap: 16px; }
+.muted { color: var(--ink-2); }
+.num, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo { width: 44px; height: 28px; flex: none; color: var(--ink); }
+h1 { font-size: 20px; line-height: 1.1; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.brand p { color: var(--ink-2); font-size: 12.5px; margin-top: 3px; }
+
+.layout { display: grid; gap: 16px; align-items: start; }
+.left, .right { min-width: 0; display: grid; gap: 12px; }
+@media (min-width: 980px) { .layout { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); } .right { position: sticky; top: 12px; } }
+
+/* broadcast frame: always a white sheet, like the video */
+.frame-wrap { min-width: 0; }
+.frame { background: #fdfdfb; color: #1b2030; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 24px 44px -30px rgba(20, 30, 60, .55); }
+.fhead { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px 8px; white-space: nowrap; }
+.ft { font-weight: 900; letter-spacing: .08em; font-size: 14px; }
+.fm { font-size: 11px; letter-spacing: .1em; color: #5d6577; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+.fr { margin-left: auto; font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 700; font-size: 12px; }
+.stage { position: relative; width: 100%; aspect-ratio: 8 / 5; margin-inline: auto; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.score { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); border-top: 1px solid #ececea; }
+.pl { padding: 8px 4px 9px; display: grid; justify-items: center; gap: 3px; min-width: 0; transition: opacity .2s; }
+.pl .top2 { display: flex; align-items: center; gap: 5px; }
+.pl .pt { font: 800 22px/1 var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pl .ti { width: 22px; height: 22px; display: block; }
+.pl .nm { font-size: 12px; font-weight: 800; color: var(--cd); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl .st { display: flex; align-items: center; gap: 4px; height: 14px; }
+.pips { display: flex; gap: 2px; }
+.pips i { width: 4px; height: 8px; border-radius: 1px; background: #e3e5ea; display: block; transition: background .12s; }
+.pips i.on { background: var(--c); }
+.pl .pi { width: 14px; height: 14px; display: block; }
+.pl .sh { width: 8px; height: 8px; border-radius: 50%; background: #3b8fe0; box-shadow: 0 0 0 2px rgba(59,143,224,.3); }
+.pl.out { opacity: .4; }
+.pl.off { opacity: .3; }
+.score.many .pl { padding: 6px 3px 7px; gap: 2px; }
+.score.many .pl .pt { font-size: 18px; }
+.score.many .pl .ti { width: 18px; height: 18px; }
+.score.many .pl .nm { font-size: 10.5px; }
+.notice { padding: 10px 12px; border-radius: 8px; background: var(--bad-bg); color: var(--bad); font-weight: 600; }
+.exit { position: fixed; z-index: 120; top: calc(env(safe-area-inset-top, 0px) + 8px); right: max(10px, env(safe-area-inset-right, 0px)); }
+
+/* controls */
+.controls { display: grid; gap: 10px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 9px; padding: 8px 14px; min-height: 38px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, transform .06s, box-shadow .15s; }
+.btn:hover { border-color: var(--ink-2); box-shadow: 0 2px 8px -4px rgba(20,30,60,.35); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.small { padding: 5px 10px; min-height: 30px; font-size: 12.5px; border-radius: 7px; }
+.btn.ghost { background: transparent; color: var(--ink-2); }
+.btn.file { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+.btn.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.grp { display: inline-flex; align-items: center; gap: 0; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.grp .lab { padding: 0 10px; color: var(--ink-2); font-size: 12.5px; }
+.seg { appearance: none; border: 0; border-left: 1px solid var(--line); background: transparent; padding: 8px 11px; min-height: 36px; font-weight: 700; cursor: pointer; font-family: var(--mono); font-size: 12.5px; }
+.seg[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; white-space: nowrap; }
+.chk input { width: 16px; height: 16px; accent-color: var(--accent); }
+input[type="text"], input[type="number"], select, textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; min-height: 36px; max-width: 100%; transition: border-color .15s; }
+input:focus, select:focus, textarea:focus { border-color: var(--focus); }
+select { padding-right: 6px; }
+.fast { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--ink-2); }
+.progress { height: 6px; border-radius: 3px; background: var(--line-2); overflow: hidden; flex: 1 1 120px; min-width: 80px; }
+.progress i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
+
+/* tabs and panes */
+.tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { appearance: none; border: 0; background: transparent; padding: 10px 13px; font-weight: 700; color: var(--ink-2); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: color .15s; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.panes { min-width: 0; }
+.pane { display: none; gap: 14px; min-width: 0; }
+.pane.on { display: grid; }
+.pane h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); font-weight: 800; }
+.lead { color: var(--ink-2); }
+.sect { display: grid; gap: 8px; min-width: 0; }
+
+/* log */
+.log { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; max-height: 300px; overflow-y: auto; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.log li { padding: 6px 10px; border-bottom: 1px solid var(--line-2); display: flex; gap: 8px; font-size: 13px; }
+.log li:last-child { border-bottom: 0; }
+.log time { font-family: var(--mono); color: var(--ink-2); flex: none; font-variant-numeric: tabular-nums; }
+.log .empty { color: var(--ink-2); }
+.who { font-weight: 800; }
+.rounds { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.rounds li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-weight: 800; font-size: 12px; background: var(--c); color: #fff; }
+.chip.neutral { background: var(--line-2); color: var(--ink-2); }
+
+/* bots */
+.bots { display: grid; gap: 10px; }
+.bot { border: 1px solid var(--line); border-radius: 11px; background: var(--surface); padding: 12px; display: grid; gap: 10px; min-width: 0; border-left: 4px solid var(--c); transition: box-shadow .15s; }
+.bot:hover { box-shadow: 0 8px 20px -16px rgba(20,30,60,.5); }
+.bot .hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bot .hd img { width: 26px; height: 26px; flex: none; }
+.bot .hd input.bn { width: 8.5em; font-weight: 800; color: var(--cd); }
+.bot .hd select { flex: 1 1 9em; min-width: 0; }
+.bot .hd .sp { flex: 1; }
+.pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--line-2); color: var(--ink-2); white-space: nowrap; }
+.pill[data-s="ok"] { background: var(--ok-bg); color: var(--ok); }
+.pill[data-s="warn"] { background: var(--warn-bg); color: var(--warn); }
+.pill[data-s="bad"] { background: var(--bad-bg); color: var(--bad); }
+.code { width: 100%; min-height: 150px; resize: vertical; font-family: var(--mono); font-size: 12px; line-height: 1.45; white-space: pre; overflow: auto; tab-size: 2; }
+.res { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12.5px; }
+.res li { padding-left: 0; }
+.res .g { color: var(--ok); font-weight: 700; }
+.res .r { color: var(--bad); }
+.res .y { color: var(--warn); }
+.live { font-size: 12.5px; color: var(--ink-2); font-family: var(--mono); font-variant-numeric: tabular-nums; }
+details > summary { cursor: pointer; font-weight: 700; color: var(--ink-2); }
+pre.src { margin: 8px 0 0; padding: 10px; border-radius: 9px; background: var(--surface-2); overflow: auto; max-height: 240px; font-family: var(--mono); font-size: 12px; line-height: 1.45; }
+.steps { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; color: var(--ink-2); }
+.empty { border: 1px dashed var(--line); border-radius: 11px; padding: 18px 16px; display: grid; gap: 6px; background: var(--surface-2); }
+.empty p { color: var(--ink); font-weight: 600; }
+.empty p.muted { font-weight: 400; }
+
+/* tables */
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; color: var(--ink-2); font-weight: 700; white-space: nowrap; background: var(--surface-2); }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+td img { width: 22px; height: 22px; display: block; }
+.pname { white-space: nowrap; font-weight: 800; }
+.v-ok { color: var(--ok); font-weight: 700; }
+.v-warn { color: var(--warn); font-weight: 700; }
+.v-bad { color: var(--bad); font-weight: 700; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; }
+.kv dt { color: var(--ink-2); }
+.kv dd { margin: 0; }
+ul.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+
+/* spec */
+.spec { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); max-height: 460px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; line-height: 1.55; }
+.field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.field label { color: var(--ink-2); }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); z-index: 200; background: var(--accent); color: var(--accent-ink); padding: 9px 14px; border-radius: 9px; font-weight: 700; max-width: calc(100vw - 32px); box-shadow: 0 10px 24px -10px rgba(0,0,0,.5); }
+
+/* immersive */
+body.imm { overflow: hidden; }
+body.imm .top, body.imm .controls, body.imm .right, body.imm .notice { display: none; }
+body.imm .frame-wrap { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: flex; align-items: center; justify-content: center;
+  padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(8px, env(safe-area-inset-left, 0px)); }
+body.imm .frame { width: auto; max-width: 100%; }
+body.imm .frame.side { display: grid; grid-template-columns: auto minmax(104px, 138px); grid-template-areas: "h h" "s p"; }
+body.imm .frame.side .fhead { grid-area: h; }
+body.imm .frame.side .stage { grid-area: s; margin: 0; }
+body.imm .frame.side .score { grid-area: p; grid-template-columns: 1fr; border-top: 0; border-left: 1px solid #ececea; align-content: space-evenly; }
+body.imm .frame.side .pl { padding: 3px 4px; gap: 1px; }
+body.imm .frame.side .pl .pt { font-size: 17px; } body.imm .frame.side .pl .ti { width: 17px; height: 17px; } body.imm .frame.side .pl .nm { font-size: 11px; }
+body.imm .frame.side .pl .st { height: 12px; }
+
+@media (max-width: 440px) {
+  .pl .pt { font-size: 19px; } .pl .ti { width: 18px; height: 18px; } .pl .nm { font-size: 11px; }
+  .fhead { flex-wrap: wrap; row-gap: 1px; padding-bottom: 6px; }
+  .fm { order: 3; flex-basis: 100%; font-size: 10px; }
+  .btn { padding: 8px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 44 28" aria-hidden="true">
+        <rect x="2" y="2" width="30" height="5" fill="currentColor"/><rect x="2" y="21" width="30" height="5" fill="currentColor"/>
+        <rect x="4" y="7.5" width="27" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/>
+        <rect x="19" y="12" width="24" height="4" fill="currentColor"/><circle cx="19" cy="14" r="6" fill="var(--bg)" stroke="currentColor" stroke-width="2"/>
+      </svg>
+      <div>
+        <h1>Tank Arena</h1>
+        <p>AI 坦克混战平台。引擎、规则、地图都由平台提供，每个 bot 由 AI 自己写。</p>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="left">
+      <div class="frame-wrap" id="frameWrap">
+        <div class="frame" id="frame">
+          <div class="fhead"><span class="ft">TANK ARENA</span><span class="fm" id="fMeta">SEASON 1 · GRAND MAP</span><span class="fr" id="fRound">ROUND 1</span></div>
+          <div class="stage" id="stage"><canvas id="cv" width="880" height="550" aria-label="坦克对战画面"></canvas></div>
+          <div class="score" id="score"></div>
+        </div>
+        <button class="btn exit" id="bExit" hidden>退出全屏</button>
+      </div>
+      <div class="notice" id="notice" hidden></div>
+
+      <div class="controls">
+        <div class="bar">
+          <button class="btn primary" id="bPlay">开始</button>
+          <button class="btn" id="bReset">新赛季</button>
+          <button class="btn" id="bFull">全屏</button>
+          <label class="chk"><input type="checkbox" id="cAuto" checked> 自动下一局</label>
+        </div>
+        <div class="fast">
+          <label for="sN">快速模拟</label>
+          <select id="sN"><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+          <span>局</span>
+          <button class="btn" id="bFast">开始模拟</button>
+          <div class="progress" id="fastBar" hidden><i id="fastFill"></i></div>
+          <span id="fastInfo"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="right">
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="tab" role="tab" data-tab="log" aria-selected="true">战报</button>
+        <button class="tab" role="tab" data-tab="bots" aria-selected="false">Bot 名单</button>
+        <button class="tab" role="tab" data-tab="rules" aria-selected="false">规则与道具</button>
+        <button class="tab" role="tab" data-tab="spec" aria-selected="false">给 AI 的说明</button>
+        <button class="tab" role="tab" data-tab="data" aria-selected="false">数据</button>
+      </div>
+      <div class="panes">
+        <div class="pane on" id="p-log" role="tabpanel">
+          <div class="sect"><h2>本局</h2><ul class="log" id="log"></ul></div>
+          <div class="sect"><h2>各局结果</h2><ul class="rounds" id="rounds"></ul></div>
+        </div>
+        <div class="pane" id="p-bots" role="tabpanel">
+          <div class="sect">
+            <h2>Bot 名单</h2>
+            <ol class="steps">
+              <li>点「添加 bot」，给每个 bot 起一个名字。</li>
+              <li>把 AI 回复的代码块粘到它的代码框里，点「保存并检查」。</li>
+              <li>勾选「上场」决定这一季谁参加，然后回到对战开始比赛。</li>
+            </ol>
+            <p class="muted">每个 bot 是名字 + 代码绑在一起的一个整体，名单会自动保存在本机；也可以用「导出档案」存成文件，换电脑或换浏览器时导入。</p>
+          </div>
+          <div class="bar" id="rosterBar">
+            <button class="btn primary small" id="bAddBot">+ 添加 bot</button>
+            <button class="btn small" id="bDemoRoster">载入演示阵容</button>
+            <button class="btn small" id="bExport">导出档案</button>
+            <label class="btn small file">导入档案<input type="file" id="fImport" accept=".json,application/json"></label>
+          </div>
+          <p class="muted" id="rosterInfo"></p>
+          <div class="bots" id="bots"></div>
+        </div>
+        <div class="pane" id="p-rules" role="tabpanel"></div>
+        <div class="pane" id="p-spec" role="tabpanel">
+          <p class="lead">把这整段说明复制给每个 AI（只发这段文字，不要发整个网页），让它回复一个代码块。说明里只有接口、数据格式、规则和限制，没有任何策略提示——怎么打完全由它自己想。</p>
+          <div class="bar"><button class="btn primary" id="bCopy">复制说明</button><span class="muted" id="copyMsg"></span></div>
+          <pre class="spec" id="specText" tabindex="0"></pre>
+        </div>
+        <div class="pane" id="p-data" role="tabpanel">
+          <div class="sect"><h2>赛季积分</h2><div class="tbl" id="tTotals"></div></div>
+          <div class="sect"><h2>Bot 运行情况</h2><div class="tbl" id="tPerf"></div></div>
+          <div class="sect">
+            <h2>赛季设置</h2>
+            <div class="field">
+              <label for="iSeason">赛季编号</label><input type="number" id="iSeason" min="1" max="999" value="1" style="width:6em">
+              <label for="iSeed">起始种子</label><input type="text" id="iSeed" inputmode="numeric" placeholder="留空则随机" style="width:9em">
+            </div>
+            <div class="field">
+              <label for="iMap">地图</label>
+              <select id="iMap"></select>
+              <button class="btn small" id="bApply">应用并开新赛季</button>
+            </div>
+            <p class="muted">同一个种子加同样的 bot，会得到同样的每一局（只要 bot 都没有超时）。切换地图会重新开始赛季。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script>
+/* Tank Arena engine: pure simulation, no DOM. Fixed 60 Hz step, seeded RNG. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.TankEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+'use strict';
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+function normAngle(a) { a %= TAU; if (a > Math.PI) a -= TAU; else if (a <= -Math.PI) a += TAU; return a; }
+function toNum(v) { const n = typeof v === 'number' ? v : Number(v); return isFinite(n) ? n : 0; }
+
+// ---------------------------------------------------------------- config
+const CONFIG = {
+  tickRate: 60,
+  cell: 110,
+  wallThickness: 8,
+  tank: { length: 42, width: 24, speed: 130, reverseSpeed: 90, turnRate: 3.4 },
+  ammo: { max: 8, regen: 1.0, cooldown: 0.25, propCooldown: 0.35, maxLiveBullets: 48 },
+  bullet: { speed: 290, radius: 3.5, life: 5.0, ownerGrace: 0.25, muzzleGap: 1 },
+  round: { countdown: 1.5, timeLimit: 60, endDelay: 1.5 },
+  points: { win: 1 },
+  items: { firstAt: 5, gapMin: 9, gapMax: 13, maxOnField: 3, life: 16, pickupRadius: 12 },
+  props: {
+    shield: {},
+    rapid: { duration: 7, cooldown: 0.09 },
+    triple: { duration: 7, spread: 0.21 },
+    laser: { bounces: 4, beamTime: 0.25 },
+    homing: { speed: 170, turnRate: 6, life: 8, radius: 5 },
+    frag: { speed: 200, fuse: 1.1, radius: 5, pieces: 12, pieceSpeed: 260, pieceLife: 1.2, pieceRadius: 2.5, pieceGrace: 0.3 },
+    mine: { arm: 1.5, trigger: 24, blast: 56, life: 30, radius: 8, ownerMargin: 2 },
+  },
+  budget: { decideMs: 20, hardTimeoutMs: 100, initMs: 2000, maxMisses: 3 },
+};
+
+const PROP_ORDER = ['shield', 'rapid', 'triple', 'laser', 'homing', 'frag', 'mine'];
+const PROP_NAME = { shield: '护盾', rapid: '连发', triple: '三连发', laser: '激光', homing: '追踪弹', frag: '破片弹', mine: '地雷' };
+const SINGLE_USE = { laser: 1, homing: 1, frag: 1, mine: 1 };
+
+const SMALL_MAP = {
+  name: 'SMALL MAP', cols: 8, rows: 5,
+  // grid-coordinate wall segments (x1,y1,x2,y2); the whole set is also rotated 180 degrees
+  half: [[1, 1, 3, 1], [2, 1, 2, 2], [3, 2, 4, 2], [0, 3, 1, 3], [1, 3, 1, 4], [5, 0, 5, 1]],
+  spawns: [[0.5, 0.5], [7.5, 4.5], [7.5, 0.5], [0.5, 4.5], [3.5, 0.5], [4.5, 4.5], [0.5, 2.5], [7.5, 2.5], [2.5, 3.5], [5.5, 1.5]],
+};
+
+// hand-designed 12x8 arena, 180-degree rotationally symmetric like the small map:
+// a central plaza whose four corners open diagonally, four corner keeps with a
+// gap on each side, mid shelves splitting the field into two main streets plus
+// a perimeter ring, and centre gates on the top and bottom lanes.
+const GRAND_MAP = {
+  name: 'GRAND MAP', cols: 12, rows: 8, timeLimit: 75,
+  half: [
+    [2, 1, 2, 3], [2, 1, 4, 1],
+    [3, 2, 4, 2], [4, 2, 4, 3],
+    [5, 3, 6, 3], [5, 3, 5, 4],
+    [6, 0, 6, 2],
+    [1, 4, 3, 4], [3, 4, 3, 5],
+    [3, 0, 3, 1],
+    [1, 6, 3, 6], [1, 6, 1, 7],
+  ],
+  spawns: [[0.5, 0.5], [11.5, 0.5], [0.5, 7.5], [11.5, 7.5], [3.5, 0.5], [8.5, 7.5], [8.5, 0.5], [3.5, 7.5], [0.5, 3.5], [11.5, 3.5]],
+};
+
+const MAPS = { small: SMALL_MAP, grand: GRAND_MAP };
+
+// ---------------------------------------------------------------- rng
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------------------------------------------------------------- geometry
+// Ray (ox,oy)+t*(dx,dy) against an axis aligned rectangle. Returns entry t, tmax and entry normal.
+function rayRect(ox, oy, dx, dy, x1, y1, x2, y2) {
+  if (dx === 0 && dy === 0) return null;
+  let tmin = -Infinity, tmax = Infinity, nx = 0, ny = 0;
+  if (dx === 0) { if (ox < x1 || ox > x2) return null; }
+  else {
+    let ta = (x1 - ox) / dx, tb = (x2 - ox) / dx, n = -1;
+    if (ta > tb) { const s = ta; ta = tb; tb = s; n = 1; }
+    if (ta > tmin) { tmin = ta; nx = n; ny = 0; }
+    if (tb < tmax) tmax = tb;
+    if (tmin > tmax) return null;
+  }
+  if (dy === 0) { if (oy < y1 || oy > y2) return null; }
+  else {
+    let ta = (y1 - oy) / dy, tb = (y2 - oy) / dy, n = -1;
+    if (ta > tb) { const s = ta; ta = tb; tb = s; n = 1; }
+    if (ta > tmin) { tmin = ta; nx = 0; ny = n; }
+    if (tb < tmax) tmax = tb;
+    if (tmin > tmax) return null;
+  }
+  if (tmax < 0) return null;
+  return { t: tmin, tmax, nx, ny };
+}
+
+// SAT: oriented tank rectangle (center cx,cy angle a, half sizes hl,hw) against a wall rectangle.
+// Returns the minimum translation vector that moves the tank out of the wall, or null.
+function obbRectMTV(cx, cy, a, hl, hw, r) {
+  const cs = Math.cos(a), sn = Math.sin(a);
+  const rx = (r.x1 + r.x2) / 2, ry = (r.y1 + r.y2) / 2, rhx = (r.x2 - r.x1) / 2, rhy = (r.y2 - r.y1) / 2;
+  const dx = cx - rx, dy = cy - ry;
+  const EPS = 1e-7;
+  let best = Infinity, mx = 0, my = 0, ov;
+  ov = rhx + Math.abs(cs) * hl + Math.abs(sn) * hw - Math.abs(dx);
+  if (ov <= EPS) return null;
+  best = ov; mx = dx >= 0 ? 1 : -1; my = 0;
+  ov = rhy + Math.abs(sn) * hl + Math.abs(cs) * hw - Math.abs(dy);
+  if (ov <= EPS) return null;
+  if (ov < best) { best = ov; mx = 0; my = dy >= 0 ? 1 : -1; }
+  const du = dx * cs + dy * sn;
+  ov = hl + Math.abs(cs) * rhx + Math.abs(sn) * rhy - Math.abs(du);
+  if (ov <= EPS) return null;
+  if (ov < best) { best = ov; mx = du >= 0 ? cs : -cs; my = du >= 0 ? sn : -sn; }
+  const dv = -dx * sn + dy * cs;
+  ov = hw + Math.abs(sn) * rhx + Math.abs(cs) * rhy - Math.abs(dv);
+  if (ov <= EPS) return null;
+  if (ov < best) { best = ov; mx = dv >= 0 ? -sn : sn; my = dv >= 0 ? cs : -cs; }
+  return { x: mx * best, y: my * best, depth: best };
+}
+
+// SAT between two tanks (same hull size). Returns vector pushing B away from A, or null.
+function obbObbPush(A, B, hl, hw) {
+  const ca = Math.cos(A.a), sa = Math.sin(A.a), cb = Math.cos(B.a), sb = Math.sin(B.a);
+  const dx = B.x - A.x, dy = B.y - A.y;
+  const axes = [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]];
+  let best = Infinity, bx = 0, by = 0;
+  for (let i = 0; i < 4; i++) {
+    const nx = axes[i][0], ny = axes[i][1];
+    const ra = Math.abs(nx * ca + ny * sa) * hl + Math.abs(-nx * sa + ny * ca) * hw;
+    const rb = Math.abs(nx * cb + ny * sb) * hl + Math.abs(-nx * sb + ny * cb) * hw;
+    const d = nx * dx + ny * dy;
+    const ov = ra + rb - Math.abs(d);
+    if (ov <= 1e-7) return null;
+    if (ov < best) { best = ov; const s = d >= 0 ? 1 : -1; bx = nx * s; by = ny * s; }
+  }
+  return { x: bx * best, y: by * best };
+}
+
+function circleHitsTank(px, py, r, t, hl, hw) {
+  const dx = px - t.x, dy = py - t.y, cs = Math.cos(t.a), sn = Math.sin(t.a);
+  const lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs;
+  const ex = Math.max(Math.abs(lx) - hl, 0), ey = Math.max(Math.abs(ly) - hw, 0);
+  return ex * ex + ey * ey <= r * r;
+}
+
+function distPointTank(px, py, t, hl, hw) {
+  const dx = px - t.x, dy = py - t.y, cs = Math.cos(t.a), sn = Math.sin(t.a);
+  const lx = dx * cs + dy * sn, ly = -dx * sn + dy * cs;
+  const ex = Math.max(Math.abs(lx) - hl, 0), ey = Math.max(Math.abs(ly) - hw, 0);
+  return Math.sqrt(ex * ex + ey * ey);
+}
+
+function segHitsTank(x1, y1, x2, y2, t, hl, hw, pad) {
+  const cs = Math.cos(t.a), sn = Math.sin(t.a);
+  const ax = (x1 - t.x) * cs + (y1 - t.y) * sn, ay = -(x1 - t.x) * sn + (y1 - t.y) * cs;
+  const bx = (x2 - t.x) * cs + (y2 - t.y) * sn, by = -(x2 - t.x) * sn + (y2 - t.y) * cs;
+  const h = rayRect(ax, ay, bx - ax, by - ay, -hl - pad, -hw - pad, hl + pad, hw + pad);
+  if (!h) return Math.abs(ax) <= hl + pad && Math.abs(ay) <= hw + pad && ax === bx && ay === by;
+  return h.t <= 1 && h.tmax >= 0;
+}
+
+function segmentClear(walls, x1, y1, x2, y2, r) {
+  const dx = x2 - x1, dy = y2 - y1;
+  for (const w of walls) {
+    const h = rayRect(x1, y1, dx, dy, w.x1 - r, w.y1 - r, w.x2 + r, w.y2 + r);
+    if (h && h.t <= 1 && h.tmax >= 0) return false;
+  }
+  return true;
+}
+
+// keep a circle outside every wall (used when a point could start inside a wall)
+function expelCircle(b, walls) {
+  for (let pass = 0; pass < 2; pass++) {
+    for (const w of walls) {
+      const x1 = w.x1 - b.r, y1 = w.y1 - b.r, x2 = w.x2 + b.r, y2 = w.y2 + b.r;
+      if (b.x > x1 && b.x < x2 && b.y > y1 && b.y < y2) {
+        const dl = b.x - x1, dr = x2 - b.x, du = b.y - y1, dd = y2 - b.y;
+        const m = Math.min(dl, dr, du, dd);
+        if (m === dl) { b.x = x1 - 1e-3; if (b.vx > 0) b.vx = -b.vx; }
+        else if (m === dr) { b.x = x2 + 1e-3; if (b.vx < 0) b.vx = -b.vx; }
+        else if (m === du) { b.y = y1 - 1e-3; if (b.vy > 0) b.vy = -b.vy; }
+        else { b.y = y2 + 1e-3; if (b.vy < 0) b.vy = -b.vy; }
+      }
+    }
+  }
+}
+
+// Move a circle {x,y,vx,vy,r} for dt seconds, bouncing off walls with exact continuous collision.
+function moveBouncing(b, dt, walls) {
+  expelCircle(b, walls);
+  let remaining = dt, bounces = 0;
+  for (let iter = 0; iter < 8 && remaining > 1e-9; iter++) {
+    const dx = b.vx * remaining, dy = b.vy * remaining;
+    let best = null;
+    for (const w of walls) {
+      const h = rayRect(b.x, b.y, dx, dy, w.x1 - b.r, w.y1 - b.r, w.x2 + b.r, w.y2 + b.r);
+      if (h && h.t >= 0 && h.t <= 1 && (!best || h.t < best.t)) best = h;
+    }
+    if (!best) { b.x += dx; b.y += dy; break; }
+    b.x += dx * best.t; b.y += dy * best.t;
+    if (best.nx !== 0) b.vx = -b.vx;
+    if (best.ny !== 0) b.vy = -b.vy;
+    b.x += best.nx * 1e-3; b.y += best.ny * 1e-3;
+    remaining *= (1 - best.t);
+    bounces++;
+  }
+  return bounces;
+}
+
+// slide a circle out of walls (no bounce); used by homing missiles
+function pushOutCircle(p, r, walls) {
+  for (let pass = 0; pass < 3; pass++) {
+    for (const w of walls) {
+      const cx = clamp(p.x, w.x1, w.x2), cy = clamp(p.y, w.y1, w.y2);
+      let dx = p.x - cx, dy = p.y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-12) { const d = Math.sqrt(d2); p.x += dx / d * (r - d); p.y += dy / d * (r - d); }
+      else {
+        const dl = p.x - w.x1, dr = w.x2 - p.x, du = p.y - w.y1, dd = w.y2 - p.y, m = Math.min(dl, dr, du, dd);
+        if (m === dl) p.x = w.x1 - r; else if (m === dr) p.x = w.x2 + r; else if (m === du) p.y = w.y1 - r; else p.y = w.y2 + r;
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- map
+function buildMap(def, cfg) {
+  const cell = cfg.cell, T = cfg.wallThickness, cols = def.cols, rows = def.rows;
+  const segs = def.half.map((s) => s.slice());
+  for (const [x1, y1, x2, y2] of def.half) segs.push([cols - x1, rows - y1, cols - x2, rows - y2]);
+  const inner = segs.map(([x1, y1, x2, y2]) => [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)]);
+  const all = inner.concat([[0, 0, cols, 0], [0, rows, cols, rows], [0, 0, 0, rows], [cols, 0, cols, rows]]);
+  const walls = all.map(([x1, y1, x2, y2]) => ({ x1: x1 * cell - T / 2, y1: y1 * cell - T / 2, x2: x2 * cell + T / 2, y2: y2 * cell + T / 2 }));
+  // blocked edges between cells
+  const v = Array.from({ length: rows }, () => new Array(cols + 1).fill(false)); // v[r][c]: wall on vertical line x=c in row r
+  const h = Array.from({ length: rows + 1 }, () => new Array(cols).fill(false)); // h[r][c]: wall on horizontal line y=r in column c
+  for (const [x1, y1, x2, y2] of all) {
+    if (x1 === x2) for (let r = y1; r < y2; r++) v[r][x1] = true;
+    else for (let c = x1; c < x2; c++) h[y1][c] = true;
+  }
+  const cells = [];
+  for (let r = 0; r < rows; r++) {
+    const row = [];
+    for (let c = 0; c < cols; c++) row.push({ n: h[r][c], e: v[r][c + 1], s: h[r + 1][c], w: v[r][c] });
+    cells.push(row);
+  }
+  const spawns = def.spawns.map(([c, r]) => ({ x: c * cell, y: r * cell }));
+  return { name: def.name, cols, rows, cell, thickness: T, width: cols * cell, height: rows * cell, walls, cells, spawns, segments: inner, timeLimit: def.timeLimit || null };
+}
+
+function cellOf(map, x, y) {
+  return { c: clamp(Math.floor(x / map.cell), 0, map.cols - 1), r: clamp(Math.floor(y / map.cell), 0, map.rows - 1) };
+}
+
+// breadth-first search over open cell edges; returns {dist, prev} arrays indexed r*cols+c
+function bfsCells(map, c0, r0) {
+  const n = map.cols * map.rows, dist = new Array(n).fill(Infinity), prev = new Array(n).fill(-1);
+  const q = [r0 * map.cols + c0]; dist[q[0]] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const cur = q[i], c = cur % map.cols, r = (cur - c) / map.cols, cl = map.cells[r][c];
+    const nb = [];
+    if (!cl.e && c + 1 < map.cols) nb.push(cur + 1);
+    if (!cl.s && r + 1 < map.rows) nb.push(cur + map.cols);
+    if (!cl.w && c > 0) nb.push(cur - 1);
+    if (!cl.n && r > 0) nb.push(cur - map.cols);
+    for (const m of nb) if (dist[m] === Infinity) { dist[m] = dist[cur] + 1; prev[m] = cur; q.push(m); }
+  }
+  return { dist, prev };
+}
+
+// ---------------------------------------------------------------- game
+function normAction(a) {
+  if (!a || typeof a !== 'object') return { move: 0, turn: 0, fire: false, useProp: false, steer: 0 };
+  return { move: clamp(toNum(a.move), -1, 1), turn: clamp(toNum(a.turn), -1, 1), fire: !!a.fire, useProp: !!a.useProp, steer: clamp(toNum(a.steer), -1, 1) };
+}
+
+class Game {
+  constructor(opts) {
+    opts = opts || {};
+    this.cfg = JSON.parse(JSON.stringify(opts.config || CONFIG));
+    this.map = buildMap(opts.map || SMALL_MAP, this.cfg);
+    if (this.map.timeLimit) this.cfg.round.timeLimit = this.map.timeLimit;
+    this.slots = opts.slots;
+    this.n = this.slots.length;
+    this.totals = this.slots.map(() => ({ points: 0, kills: 0, deaths: 0, suicides: 0, wins: 0, rounds: 0, shots: 0 }));
+    this.roundNo = 0;
+    this.events = [];
+    this.phase = 'idle';
+    this.tanks = []; this.bullets = []; this.bombs = []; this.missiles = []; this.mines = []; this.items = []; this.beams = [];
+    this.time = 0; this.tick = 0; this.result = null;
+  }
+
+  emit(e) { this.events.push(e); }
+  get roundOver() { return this.phase === 'over'; }
+  get hl() { return this.cfg.tank.length / 2; }
+  get hw() { return this.cfg.tank.width / 2; }
+
+  // ---- round setup
+  beginRound(seed) {
+    const cfg = this.cfg;
+    this.roundNo++;
+    this.seed = seed >>> 0;
+    this.rng = mulberry32(this.seed);
+    this.phase = 'countdown'; this.countdown = cfg.round.countdown;
+    this.time = 0; this.tick = 0; this.endTimer = 0; this.result = null; this.events = [];
+    this.bullets = []; this.bombs = []; this.missiles = []; this.mines = []; this.items = []; this.beams = [];
+    this.nextId = 1; this.nextItemAt = cfg.items.firstAt;
+    const picks = this.pickSpawns(this.n);
+    this.tanks = this.slots.map((s, i) => ({
+      id: i, name: s.name, x: picks[i].x, y: picks[i].y, a: picks[i].a, alive: true,
+      ammo: cfg.ammo.max, ammoTimer: 0, cd: 0, shield: false, weapon: null, rk: 0, diedAt: null,
+    }));
+    for (const t of this.tanks) this.totals[t.id].rounds++;
+    this.emit({ type: 'round-start', round: this.roundNo });
+  }
+
+  shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(this.rng() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+    return arr;
+  }
+
+  pickSpawns(n) {
+    const map = this.map, S = this.shuffle(map.spawns.slice()), minD = 2.4 * map.cell, chosen = [];
+    for (const s of S) {
+      if (chosen.length >= n) break;
+      if (chosen.every((c) => Math.hypot(c.x - s.x, c.y - s.y) >= minD)) chosen.push(s);
+    }
+    while (chosen.length < n) {
+      let best = null, bd = -1;
+      for (const s of S) {
+        if (chosen.includes(s)) continue;
+        const d = Math.min(...chosen.map((c) => Math.hypot(c.x - s.x, c.y - s.y)), 1e9);
+        if (d > bd) { bd = d; best = s; }
+      }
+      if (!best) { best = S[chosen.length % S.length]; }
+      chosen.push(best);
+    }
+    this.shuffle(chosen);
+    const cx = map.width / 2, cy = map.height / 2;
+    return chosen.map((s) => ({ x: s.x, y: s.y, a: normAngle(Math.atan2(cy - s.y, cx - s.x) + (this.rng() - 0.5)) }));
+  }
+
+  // ---- observation for a bot (only public information)
+  info(id) {
+    const cfg = this.cfg, m = this.map;
+    return {
+      you: { id, name: this.slots[id].name },
+      round: this.roundNo,
+      rules: {
+        tickRate: cfg.tickRate, dt: 1 / cfg.tickRate,
+        tank: { length: cfg.tank.length, width: cfg.tank.width, maxSpeed: cfg.tank.speed, maxReverseSpeed: cfg.tank.reverseSpeed, maxTurnRate: cfg.tank.turnRate },
+        ammo: { max: cfg.ammo.max, regenSeconds: cfg.ammo.regen, fireCooldown: cfg.ammo.cooldown, propCooldown: cfg.ammo.propCooldown, maxLiveBullets: cfg.ammo.maxLiveBullets },
+        bullet: { speed: cfg.bullet.speed, radius: cfg.bullet.radius, life: cfg.bullet.life, ownerImmunity: cfg.bullet.ownerGrace },
+        round: { countdown: cfg.round.countdown, timeLimit: cfg.round.timeLimit },
+        points: Object.assign({}, cfg.points),
+        items: { firstAt: cfg.items.firstAt, gapMin: cfg.items.gapMin, gapMax: cfg.items.gapMax, maxOnField: cfg.items.maxOnField, life: cfg.items.life, pickupRadius: cfg.items.pickupRadius },
+        props: JSON.parse(JSON.stringify(cfg.props)),
+        budget: { decideMs: cfg.budget.decideMs, initMs: cfg.budget.initMs },
+      },
+      map: {
+        name: m.name, width: m.width, height: m.height, cols: m.cols, rows: m.rows, cell: m.cell, wallThickness: m.thickness,
+        walls: m.walls.map((w) => ({ x1: w.x1, y1: w.y1, x2: w.x2, y2: w.y2 })),
+        cells: m.cells.map((row) => row.map((c) => ({ n: c.n, e: c.e, s: c.s, w: c.w }))),
+      },
+    };
+  }
+
+  observe(id) {
+    const cfg = this.cfg, t = this.tanks[id];
+    const wp = (w) => (w ? { type: w.type, timeLeft: w.t == null ? null : Math.max(0, w.t) } : null);
+    return {
+      tick: this.tick,
+      time: this.time,
+      phase: this.phase === 'countdown' ? 'countdown' : this.phase === 'fight' ? 'fight' : 'ending',
+      me: {
+        id, name: t.name, x: t.x, y: t.y, angle: t.a, alive: t.alive,
+        ammo: t.ammo, ammoRegenIn: t.ammo < cfg.ammo.max ? Math.max(0, t.ammoTimer) : 0, fireCooldown: Math.max(0, t.cd),
+        shield: t.shield, weapon: wp(t.weapon),
+      },
+      enemies: this.tanks.filter((o) => o.id !== id).map((o) => ({ id: o.id, name: o.name, x: o.x, y: o.y, angle: o.a, alive: o.alive, shield: o.shield, weapon: o.weapon ? o.weapon.type : null })),
+      bullets: this.bullets.map((b) => ({ id: b.id, owner: b.owner, kind: b.kind, x: b.x, y: b.y, vx: b.vx, vy: b.vy, radius: b.r, timeLeft: Math.max(0, b.life - b.age) })),
+      bombs: this.bombs.map((b) => ({ id: b.id, owner: b.owner, x: b.x, y: b.y, vx: b.vx, vy: b.vy, fuseLeft: Math.max(0, b.fuse) })),
+      missiles: this.missiles.map((m) => ({ id: m.id, owner: m.owner, x: m.x, y: m.y, angle: m.a, vx: Math.cos(m.a) * cfg.props.homing.speed, vy: Math.sin(m.a) * cfg.props.homing.speed, timeLeft: Math.max(0, m.life) })),
+      mines: this.mines.map((m) => ({ id: m.id, owner: m.owner, x: m.x, y: m.y, armed: m.age >= cfg.props.mine.arm, timeLeft: Math.max(0, m.life - m.age) })),
+      items: this.items.map((i) => ({ id: i.id, type: i.type, x: i.x, y: i.y, timeLeft: Math.max(0, i.life) })),
+    };
+  }
+
+  // ---- stepping
+  step(actions) {
+    const cfg = this.cfg, dt = 1 / cfg.tickRate;
+    this.events = [];
+    this.tick++;
+    if (this.phase === 'over' || this.phase === 'idle') return;
+    if (this.phase === 'countdown') {
+      this.countdown -= dt;
+      if (this.countdown <= 1e-9) { this.phase = 'fight'; this.emit({ type: 'fight' }); }
+      return;
+    }
+    this.time += dt;
+    const T = this.tanks;
+    const acts = T.map((t) => normAction(actions && actions[t.id]));
+    for (const t of T) if (t.alive) this.moveTank(t, acts[t.id], dt);
+    this.resolveAll();
+    for (const t of T) if (t.alive) { this.timers(t, dt); this.fire(t, acts[t.id]); }
+    this.updateBullets(dt);
+    this.updateBombs(dt);
+    this.updateMissiles(dt, acts);
+    this.updateMines(dt);
+    this.updateItems(dt);
+    for (const b of this.beams) b.age += dt;
+    this.beams = this.beams.filter((b) => b.age < b.life);
+    this.checkEnd(dt);
+  }
+
+  moveTank(t, act, dt) {
+    const c = this.cfg.tank;
+    t.a = normAngle(t.a + act.turn * c.turnRate * dt);
+    const m = act.move, sp = m >= 0 ? c.speed : c.reverseSpeed;
+    t.x += Math.cos(t.a) * m * sp * dt;
+    t.y += Math.sin(t.a) * m * sp * dt;
+  }
+
+  pushWalls(t) {
+    const hl = this.hl, hw = this.hw;
+    for (let k = 0; k < 6; k++) {
+      let moved = false;
+      for (const w of this.map.walls) {
+        const p = obbRectMTV(t.x, t.y, t.a, hl, hw, w);
+        if (p) { t.x += p.x; t.y += p.y; moved = true; }
+      }
+      if (!moved) break;
+    }
+  }
+
+  resolveAll() {
+    const T = this.tanks, hl = this.hl, hw = this.hw;
+    for (let it = 0; it < 4; it++) {
+      for (let i = 0; i < T.length; i++) {
+        if (!T[i].alive) continue;
+        for (let j = i + 1; j < T.length; j++) {
+          if (!T[j].alive) continue;
+          const p = obbObbPush(T[i], T[j], hl, hw);
+          if (p) { T[i].x -= p.x / 2; T[i].y -= p.y / 2; T[j].x += p.x / 2; T[j].y += p.y / 2; }
+        }
+      }
+      for (const t of T) if (t.alive) this.pushWalls(t);
+    }
+  }
+
+  timers(t, dt) {
+    const cfg = this.cfg;
+    t.cd = Math.max(0, t.cd - dt);
+    if (t.ammo < cfg.ammo.max) {
+      t.ammoTimer -= dt;
+      if (t.ammoTimer <= 1e-9) { t.ammo++; t.ammoTimer = t.ammo < cfg.ammo.max ? t.ammoTimer + cfg.ammo.regen : 0; }
+    }
+    if (t.weapon && t.weapon.t != null) {
+      t.weapon.t -= dt;
+      if (t.weapon.t <= 0) { this.emit({ type: 'prop-expire', id: t.id, prop: t.weapon.type }); t.weapon = null; }
+    }
+  }
+
+  liveBulletsOf(id) { let n = 0; for (const b of this.bullets) if (b.owner === id && b.kind === 'bullet') n++; return n; }
+
+  fire(t, act) {
+    const cfg = this.cfg, w = t.weapon;
+    if (act.useProp && w && SINGLE_USE[w.type] && t.cd <= 1e-9) {
+      this.useProp(t);
+      t.cd = cfg.ammo.propCooldown;
+      return;
+    }
+    if (!act.fire || t.cd > 1e-9) return;
+    const rapid = w && w.type === 'rapid', triple = w && w.type === 'triple';
+    if (!rapid && t.ammo < 1) return;
+    if (this.liveBulletsOf(t.id) >= cfg.ammo.maxLiveBullets) return;
+    if (!rapid) {
+      const wasFull = t.ammo >= cfg.ammo.max;
+      t.ammo -= 1;
+      if (wasFull) t.ammoTimer = cfg.ammo.regen;
+    }
+    t.cd = rapid ? cfg.props.rapid.cooldown : cfg.ammo.cooldown;
+    const sp = triple ? cfg.props.triple.spread : 0;
+    if (triple) { this.spawnBullet(t, t.a - sp); this.spawnBullet(t, t.a); this.spawnBullet(t, t.a + sp); }
+    else this.spawnBullet(t, t.a);
+    this.totals[t.id].shots++;
+    this.emit({ type: 'fire', id: t.id, kind: triple ? 'triple' : rapid ? 'rapid' : 'bullet' });
+  }
+
+  muzzleDist(r) { return this.hl + r + this.cfg.bullet.muzzleGap; }
+
+  // spawn a projectile at the tank's center and sweep it to the muzzle, so it can never appear behind a wall
+  spawnBullet(t, ang, over) {
+    const cfg = this.cfg, o = Object.assign({ speed: cfg.bullet.speed, r: cfg.bullet.radius, life: cfg.bullet.life, grace: cfg.bullet.ownerGrace, kind: 'bullet' }, over || {});
+    const b = { id: this.nextId++, owner: t.id, kind: o.kind, x: t.x, y: t.y, vx: Math.cos(ang) * o.speed, vy: Math.sin(ang) * o.speed, r: o.r, age: 0, life: o.life, grace: o.grace };
+    moveBouncing(b, this.muzzleDist(o.r) / o.speed, this.map.walls);
+    this.bullets.push(b);
+    return b;
+  }
+
+  useProp(t) {
+    const w = t.weapon, P = this.cfg.props;
+    if (w.type === 'laser') this.fireLaser(t);
+    else if (w.type === 'homing') {
+      const m = { id: this.nextId++, owner: t.id, x: t.x, y: t.y, a: t.a, life: P.homing.life, r: P.homing.radius, age: 0 };
+      const probe = { x: t.x, y: t.y, vx: Math.cos(t.a) * P.homing.speed, vy: Math.sin(t.a) * P.homing.speed, r: P.homing.radius };
+      moveBouncing(probe, this.muzzleDist(P.homing.radius) / P.homing.speed, this.map.walls);
+      m.x = probe.x; m.y = probe.y;
+      this.missiles.push(m);
+      this.emit({ type: 'fire', id: t.id, kind: 'homing' });
+    } else if (w.type === 'frag') {
+      const b = { id: this.nextId++, owner: t.id, x: t.x, y: t.y, vx: Math.cos(t.a) * P.frag.speed, vy: Math.sin(t.a) * P.frag.speed, r: P.frag.radius, fuse: P.frag.fuse, age: 0 };
+      moveBouncing(b, this.muzzleDist(P.frag.radius) / P.frag.speed, this.map.walls);
+      this.bombs.push(b);
+      this.emit({ type: 'fire', id: t.id, kind: 'frag' });
+    } else if (w.type === 'mine') {
+      const P2 = P.mine, back = this.hl + P2.radius + 2;
+      let x = t.x - Math.cos(t.a) * back, y = t.y - Math.sin(t.a) * back;
+      const probe = { x, y, r: P2.radius, vx: 0, vy: 0 };
+      expelCircle(probe, this.map.walls);
+      if (probe.x !== x || probe.y !== y || !segmentClear(this.map.walls, t.x, t.y, x, y, P2.radius)) { x = t.x; y = t.y; }
+      this.mines.push({ id: this.nextId++, owner: t.id, x, y, age: 0, life: P2.life, ownerSafe: true });
+      this.emit({ type: 'fire', id: t.id, kind: 'mine' });
+    }
+    t.weapon = null;
+  }
+
+  fireLaser(t) {
+    const L = this.cfg.props.laser, walls = this.map.walls, hl = this.hl, hw = this.hw;
+    let x = t.x, y = t.y, dx = Math.cos(t.a), dy = Math.sin(t.a);
+    const pts = [[x, y]], hit = [];
+    for (let seg = 0; seg <= L.bounces; seg++) {
+      let best = null;
+      for (const w of walls) {
+        const h = rayRect(x, y, dx, dy, w.x1, w.y1, w.x2, w.y2);
+        if (h && h.t >= 0 && (!best || h.t < best.t)) best = h;
+      }
+      if (!best) break;
+      const ex = x + dx * best.t, ey = y + dy * best.t;
+      for (const o of this.tanks) {
+        if (!o.alive || o.id === t.id || hit.includes(o.id)) continue;
+        if (segHitsTank(x, y, ex, ey, o, hl, hw, 1.5)) hit.push(o.id);
+      }
+      pts.push([ex, ey]);
+      if (best.nx !== 0) dx = -dx; else dy = -dy;
+      x = ex + best.nx * 1e-3; y = ey + best.ny * 1e-3;
+    }
+    this.beams.push({ owner: t.id, pts, age: 0, life: L.beamTime });
+    this.emit({ type: 'fire', id: t.id, kind: 'laser', pts });
+    for (const id of hit) this.hurt(this.tanks[id], t.id, 'laser');
+  }
+
+  // ---- damage
+  hurt(victim, by, cause) {
+    if (!victim.alive) return false;
+    // a shield absorbs exactly one hit, then it is gone
+    if (victim.shield) {
+      victim.shield = false;
+      this.emit({ type: 'shield-break', id: victim.id, x: victim.x, y: victim.y });
+      return false;
+    }
+    victim.alive = false; victim.diedAt = this.time;
+    const tot = this.totals, suicide = by === victim.id;
+    tot[victim.id].deaths++;
+    if (suicide) tot[victim.id].suicides++;
+    else if (by != null && by >= 0) { tot[by].kills++; this.tanks[by].rk++; }
+    this.emit({ type: 'kill', killer: by, victim: victim.id, cause, suicide, x: victim.x, y: victim.y });
+    return true;
+  }
+
+  // ---- projectiles
+  updateBullets(dt) {
+    const hl = this.hl, hw = this.hw, walls = this.map.walls, T = this.tanks;
+    for (const b of this.bullets) {
+      b.age += dt;
+      if (b.age >= b.life) { b.dead = true; continue; }
+      const n = moveBouncing(b, dt, walls);
+      if (n) this.emit({ type: 'bounce', x: b.x, y: b.y });
+      for (const t of T) {
+        if (!t.alive) continue;
+        if (b.owner === t.id && b.age < b.grace) continue;
+        if (circleHitsTank(b.x, b.y, b.r, t, hl, hw)) { this.hurt(t, b.owner, b.kind === 'frag' ? 'frag' : 'bullet'); b.dead = true; break; }
+      }
+    }
+    this.bullets = this.bullets.filter((b) => !b.dead);
+  }
+
+  explodeBomb(b) {
+    const F = this.cfg.props.frag, a0 = this.rng() * TAU / F.pieces;
+    for (let k = 0; k < F.pieces; k++) {
+      const a = a0 + k * TAU / F.pieces;
+      this.bullets.push({ id: this.nextId++, owner: b.owner, kind: 'frag', x: b.x, y: b.y, vx: Math.cos(a) * F.pieceSpeed, vy: Math.sin(a) * F.pieceSpeed, r: F.pieceRadius, age: 0, life: F.pieceLife, grace: F.pieceGrace });
+    }
+    b.dead = true;
+    this.emit({ type: 'explosion', x: b.x, y: b.y, kind: 'frag' });
+  }
+
+  updateBombs(dt) {
+    const hl = this.hl, hw = this.hw, walls = this.map.walls;
+    for (const b of this.bombs) {
+      b.age += dt; b.fuse -= dt;
+      moveBouncing(b, dt, walls);
+      let boom = b.fuse <= 0;
+      if (!boom) for (const t of this.tanks) {
+        if (!t.alive || t.id === b.owner) continue;
+        if (circleHitsTank(b.x, b.y, b.r, t, hl, hw)) { boom = true; break; }
+      }
+      if (boom) this.explodeBomb(b);
+    }
+    this.bombs = this.bombs.filter((b) => !b.dead);
+  }
+
+  // missiles fly straight unless their owner steers them with the action's `steer` field (same turn rate as before);
+  // a dead owner can no longer steer, so the missile keeps its heading
+  updateMissiles(dt, acts) {
+    const H = this.cfg.props.homing, hl = this.hl, hw = this.hw, walls = this.map.walls;
+    for (const m of this.missiles) {
+      m.age += dt; m.life -= dt;
+      if (m.life <= 0) { m.dead = true; this.emit({ type: 'explosion', x: m.x, y: m.y, kind: 'missile' }); continue; }
+      const owner = this.tanks[m.owner], act = acts && acts[m.owner];
+      if (owner && owner.alive && act) m.a = normAngle(m.a + act.steer * H.turnRate * dt);
+      m.x += Math.cos(m.a) * H.speed * dt;
+      m.y += Math.sin(m.a) * H.speed * dt;
+      pushOutCircle(m, m.r, walls);
+      // any bullet or fragment that is not the owner's shoots the missile down
+      for (const b of this.bullets) {
+        if (b.dead || b.owner === m.owner) continue;
+        if (Math.hypot(b.x - m.x, b.y - m.y) <= b.r + m.r) {
+          b.dead = true; m.dead = true;
+          this.emit({ type: 'explosion', x: m.x, y: m.y, kind: 'missile' });
+          break;
+        }
+      }
+      if (m.dead) continue;
+      for (const t of this.tanks) {
+        if (!t.alive || t.id === m.owner) continue;
+        if (circleHitsTank(m.x, m.y, m.r, t, hl, hw)) {
+          this.emit({ type: 'explosion', x: m.x, y: m.y, kind: 'missile' });
+          this.hurt(t, m.owner, 'homing');
+          m.dead = true; break;
+        }
+      }
+    }
+    this.missiles = this.missiles.filter((m) => !m.dead);
+    this.bullets = this.bullets.filter((b) => !b.dead);
+  }
+
+  updateMines(dt) {
+    const M = this.cfg.props.mine, hl = this.hl, hw = this.hw;
+    for (const m of this.mines) {
+      m.age += dt;
+      if (m.age >= m.life) { m.dead = true; continue; }
+      for (const t of this.tanks) {
+        if (!t.alive) continue;
+        const d = distPointTank(m.x, m.y, t, hl, hw);
+        if (t.id === m.owner && m.ownerSafe) { if (d > M.trigger + M.ownerMargin) m.ownerSafe = false; continue; }
+        if (m.age >= M.arm && d <= M.trigger) { this.blastMine(m); break; }
+      }
+    }
+    this.mines = this.mines.filter((m) => !m.dead);
+  }
+
+  blastMine(m) {
+    const M = this.cfg.props.mine, hl = this.hl, hw = this.hw;
+    m.dead = true;
+    this.emit({ type: 'explosion', x: m.x, y: m.y, kind: 'mine', radius: M.blast });
+    for (const t of this.tanks) {
+      if (!t.alive) continue;
+      if (t.id === m.owner && m.ownerSafe) continue;
+      if (distPointTank(m.x, m.y, t, hl, hw) > M.blast) continue;
+      if (!segmentClear(this.map.walls, m.x, m.y, t.x, t.y, 0)) continue;
+      this.hurt(t, m.owner, 'mine');
+    }
+  }
+
+  // ---- items
+  spawnItem() {
+    const I = this.cfg.items, map = this.map, hl = this.hl;
+    const cells = [];
+    for (let r = 0; r < map.rows; r++) for (let c = 0; c < map.cols; c++) cells.push({ x: (c + 0.5) * map.cell, y: (r + 0.5) * map.cell });
+    this.shuffle(cells);
+    const ok = (p, minT) => this.tanks.every((t) => !t.alive || Math.hypot(t.x - p.x, t.y - p.y) >= minT) &&
+      this.items.every((i) => Math.hypot(i.x - p.x, i.y - p.y) >= map.cell) && this.mines.every((m) => Math.hypot(m.x - p.x, m.y - p.y) >= 60);
+    let pos = cells.find((p) => ok(p, map.cell + hl));
+    if (!pos) pos = cells.find((p) => ok(p, 0));
+    if (!pos) return;
+    const type = PROP_ORDER[Math.floor(this.rng() * PROP_ORDER.length)];
+    const it = { id: this.nextId++, type, x: pos.x, y: pos.y, life: I.life };
+    this.items.push(it);
+    this.emit({ type: 'item-spawn', item: type, x: it.x, y: it.y });
+  }
+
+  updateItems(dt) {
+    const I = this.cfg.items, P = this.cfg.props, hl = this.hl, hw = this.hw;
+    if (this.time >= this.nextItemAt) {
+      if (this.items.length < I.maxOnField) this.spawnItem();
+      this.nextItemAt += I.gapMin + this.rng() * (I.gapMax - I.gapMin);
+    }
+    for (const it of this.items) {
+      it.life -= dt;
+      if (it.life <= 0) { it.dead = true; this.emit({ type: 'item-expire', item: it.type }); continue; }
+      for (const t of this.tanks) {
+        if (!t.alive) continue;
+        if (distPointTank(it.x, it.y, t, hl, hw) <= I.pickupRadius) {
+          if (it.type === 'shield') t.shield = true;
+          else t.weapon = { type: it.type, t: (it.type === 'rapid' || it.type === 'triple') ? P[it.type].duration : null };
+          this.emit({ type: 'pickup', id: t.id, item: it.type, x: it.x, y: it.y });
+          it.dead = true; break;
+        }
+      }
+    }
+    this.items = this.items.filter((i) => !i.dead);
+  }
+
+  // ---- round end
+  checkEnd(dt) {
+    const R = this.cfg.round, alive = this.tanks.filter((t) => t.alive);
+    if (this.phase === 'fight') {
+      if (alive.length <= 1) { this.phase = 'ending'; this.endTimer = R.endDelay; }
+      else if (this.time >= R.timeLimit) this.finish(null, 'timeout');
+    } else if (this.phase === 'ending') {
+      this.endTimer -= dt;
+      if (this.endTimer <= 1e-9) this.finish(alive.length === 1 ? alive[0] : null, alive.length === 1 ? 'last' : 'draw');
+    }
+  }
+
+  finish(winner, reason) {
+    this.phase = 'over';
+    this.result = { winner: winner ? winner.id : null, reason, round: this.roundNo };
+    if (winner) { this.totals[winner.id].wins++; this.totals[winner.id].points += this.cfg.points.win; }
+    this.emit({ type: 'round-end', winner: this.result.winner, reason });
+  }
+
+  // compact fingerprint of the full state, used to verify determinism
+  hash() {
+    let h = 2166136261 >>> 0;
+    const mix = (v) => { h ^= Math.round(v * 1000) | 0; h = Math.imul(h, 16777619) >>> 0; };
+    for (const t of this.tanks) { mix(t.x); mix(t.y); mix(t.a); mix(t.alive ? 1 : 0); mix(t.ammo); }
+    for (const b of this.bullets) { mix(b.x); mix(b.y); }
+    for (const b of this.bombs) { mix(b.x); mix(b.y); }
+    for (const m of this.missiles) { mix(m.x); mix(m.y); }
+    mix(this.mines.length); mix(this.items.length);
+    return h >>> 0;
+  }
+}
+
+return {
+  CONFIG, PROP_ORDER, PROP_NAME, SINGLE_USE, SMALL_MAP, GRAND_MAP, MAPS, Game, buildMap, cellOf, bfsCells, mulberry32, normAngle, clamp,
+  geom: { rayRect, obbRectMTV, obbObbPush, circleHitsTank, distPointTank, segHitsTank, segmentClear, moveBouncing, expelCircle, pushOutCircle },
+};
+});
+
+/* Bot sandbox (browser): code lint, worker prelude, BotHost, BotPool, validateBot.
+   Every bot runs in its own Web Worker. The worker script is: prelude (locks the environment down) + bot code. */
+(function (root) {
+'use strict';
+
+const MAX_CODE_BYTES = 200 * 1024;
+
+// ---------------------------------------------------------------- lint
+// [word, why]. Matched against the code with comments and string contents blanked out.
+const RULES = [
+  ['fetch', '沙盒禁止联网'], ['XMLHttpRequest', '沙盒禁止联网'], ['WebSocket', '沙盒禁止联网'], ['EventSource', '沙盒禁止联网'],
+  ['importScripts', '沙盒禁止加载外部脚本'], ['Worker', '沙盒禁止创建子线程'], ['SharedWorker', '沙盒禁止创建子线程'],
+  ['BroadcastChannel', '禁止 bot 之间通信'], ['MessageChannel', '禁止 bot 之间通信'], ['postMessage', '禁止直接向引擎发消息'],
+  ['indexedDB', '沙盒禁止存储'], ['setTimeout', '禁止定时器，所有计算必须在 decide 里同步完成'], ['setInterval', '禁止定时器，所有计算必须在 decide 里同步完成'],
+  ['setImmediate', '禁止定时器'], ['requestAnimationFrame', '禁止定时器'], ['eval', '禁止动态执行代码'], ['Function', '禁止动态执行代码'],
+  ['globalThis', '禁止访问全局对象'], ['SharedArrayBuffer', '禁止共享内存'], ['Atomics', '禁止共享内存'], ['WebAssembly', '禁止 WebAssembly'],
+].map(([w, why]) => ({ word: w, why, re: new RegExp('\\b' + w + '\\b') }));
+RULES.push({ word: 'import()', why: '禁止动态加载代码', re: /\bimport\s*\(/ });
+RULES.push({ word: '.constructor(', why: '禁止动态执行代码', re: /\.\s*constructor\s*\(/ });
+
+function extractCode(text) {
+  text = String(text || '').replace(/^﻿/, '');
+  if (text.indexOf('```') < 0) return text.trim();
+  const re = /```[a-zA-Z0-9_+-]*[ \t]*\r?\n([\s\S]*?)```/g;
+  let m, best = '';
+  while ((m = re.exec(text))) if (m[1].length > best.length) best = m[1];
+  return (best || text).trim();
+}
+
+function normalizeExports(code) {
+  return code
+    .replace(/^[ \t]*export[ \t]+default[ \t]+(async[ \t]+)?function[ \t]+(\w+)/gm, '$1function $2')
+    .replace(/^[ \t]*export[ \t]+(async[ \t]+function|function|const|let|var|class)\b/gm, '$1');
+}
+
+// Blank out comments, string contents, template text and regex literals (keeps length and line breaks).
+// Code inside ${ } of a template literal stays visible, because it is code.
+function stripNonCode(src) {
+  const out = src.split(''), n = src.length;
+  const blank = (a, b) => { for (let k = a; k < b && k < n; k++) if (out[k] !== '\n') out[k] = ' '; };
+  const KW = /^(return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/;
+  const isId = (c) => c !== undefined && /[A-Za-z0-9_$\u0080-￿]/.test(c);
+  function skipString(i) {
+    const q = src[i]; let j = i + 1;
+    while (j < n && src[j] !== q) {
+      if (src[j] === '\\') { blank(j, j + 2); j += 2; continue; }
+      if (src[j] === '\n') return j;
+      blank(j, j + 1); j++;
+    }
+    return j + 1;
+  }
+  // src[i] is '/': returns the index after the literal and its flags, or -1 when this is not a regex literal
+  function skipRegex(i) {
+    let j = i + 1, cls = false;
+    while (j < n) {
+      const c = src[j];
+      if (c === '\n') return -1;
+      if (c === '\\') { j += 2; continue; }
+      if (cls) { if (c === ']') cls = false; }
+      else if (c === '[') cls = true;
+      else if (c === '/') { j++; while (j < n && /[A-Za-z]/.test(src[j])) j++; return j; }
+      j++;
+    }
+    return -1;
+  }
+  function skipTemplate(i) {
+    let j = i + 1;
+    while (j < n && src[j] !== '`') {
+      if (src[j] === '\\') { blank(j, j + 2); j += 2; continue; }
+      if (src[j] === '$' && src[j + 1] === '{') { j = scan(j + 2, true) + 1; continue; }
+      blank(j, j + 1); j++;
+    }
+    return j + 1;
+  }
+  // scans code from i; inside a ${ } it stops at the matching brace and returns its index
+  function scan(i, inExpr) {
+    let depth = 0, last = '';
+    while (i < n) {
+      const c = src[i], d = src[i + 1];
+      if (c === '/' && d === '/') { let j = i; while (j < n && src[j] !== '\n') j++; blank(i, j); i = j; }
+      else if (c === '/' && d === '*') { let j = src.indexOf('*/', i + 2); j = j < 0 ? n : j + 2; blank(i, j); i = j; }
+      else if (c === '"' || c === "'") { i = skipString(i); last = 's'; }
+      else if (c === '`') { i = skipTemplate(i); last = 's'; }
+      else if (c === '/') {
+        const regexOk = last === '' || KW.test(last) || (!isId(last[0]) && last !== ')' && last !== ']');
+        const j = regexOk ? skipRegex(i) : -1;
+        if (j > 0) { blank(i, j); i = j; last = 's'; } else { i++; last = '/'; }
+      }
+      else if (c === '{') { depth++; i++; last = '{'; }
+      else if (c === '}') { if (inExpr && depth === 0) return i; depth--; i++; last = '}'; }
+      else if (isId(c)) { let j = i; while (j < n && isId(src[j])) j++; last = src.slice(i, j); i = j; }
+      else { if (!/\s/.test(c)) last = c; i++; }
+    }
+    return i;
+  }
+  scan(0, false);
+  return out.join('');
+}
+
+function lintBot(raw) {
+  // Deliberately minimal: only reject what cannot possibly run. Everything else
+  // (banned globals etc.) is neutralised by the sandbox at runtime, and only
+  // surfaces as a warning here, so the check does not flatten coding styles.
+  const errors = [], warnings = [];
+  let code = extractCode(raw);
+  if (!code) return { ok: false, errors: ['代码是空的'], warnings, code: '' };
+  if (code.length > MAX_CODE_BYTES) errors.push('代码超过 ' + Math.round(MAX_CODE_BYTES / 1024) + 'KB 上限');
+  code = normalizeExports(code);
+  const stripped = stripNonCode(code), lines = stripped.split('\n'), seen = new Set();
+  for (const rule of RULES) {
+    for (let i = 0; i < lines.length; i++) {
+      if (rule.re.test(lines[i])) {
+        if (!seen.has(rule.word)) { seen.add(rule.word); warnings.push('第 ' + (i + 1) + ' 行用到 ' + rule.word + '（' + rule.why + '），执行到那里会失效'); }
+        break;
+      }
+    }
+  }
+  if (!/\bdecide\b/.test(stripped)) errors.push('没有找到 decide 函数');
+  return { ok: errors.length === 0, errors: errors.slice(0, 8), warnings: warnings.slice(0, 8), code };
+}
+
+// ---------------------------------------------------------------- worker prelude
+// Runs first inside the worker. Locks the environment, seeds Math.random, captures console, answers the engine.
+// It keeps its own references to everything it needs, so later changes to the built-ins by bot code cannot reach it.
+function workerPrelude(seed) {
+  'use strict';
+  var post = self.postMessage.bind(self);
+  var now = performance.now.bind(performance);
+  var hasOwn = Object.prototype.hasOwnProperty;
+  var _apply = Reflect.apply, _slice = String.prototype.slice, _join = Array.prototype.join, _push = Array.prototype.push;
+  var _stringify = JSON.stringify, _String = String, _Number = Number, _isFinite = isFinite, _getProto = Object.getPrototypeOf, _defProp = Object.defineProperty, _imul = Math.imul;
+  // everything that reaches the network, other threads, storage, or lets code run outside a decide() call
+  var deny = ['fetch', 'XMLHttpRequest', 'XMLHttpRequestEventTarget', 'XMLHttpRequestUpload', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource',
+    'importScripts', 'Worker', 'SharedWorker', 'ServiceWorker', 'ServiceWorkerRegistration', 'BroadcastChannel', 'MessageChannel', 'MessagePort',
+    'indexedDB', 'IDBFactory', 'caches', 'Cache', 'CacheStorage', 'StorageManager', 'localStorage', 'sessionStorage', 'LockManager', 'Lock',
+    'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'setImmediate', 'requestAnimationFrame', 'cancelAnimationFrame', 'scheduler',
+    'PerformanceObserver', 'PerformanceObserverEntryList', 'FinalizationRegistry',
+    'FileReader', 'FileReaderSync', 'ReadableStream', 'WritableStream', 'TransformStream', 'ReadableStreamDefaultReader', 'ReadableStreamBYOBReader',
+    'ReadableStreamDefaultController', 'ReadableByteStreamController', 'WritableStreamDefaultWriter', 'WritableStreamDefaultController', 'TransformStreamDefaultController',
+    'ByteLengthQueuingStrategy', 'CountQueuingStrategy', 'CompressionStream', 'DecompressionStream', 'TextDecoderStream', 'TextEncoderStream',
+    'Request', 'Response', 'Headers', 'FormData', 'VideoEncoder', 'VideoDecoder', 'AudioEncoder', 'AudioDecoder', 'ImageDecoder', 'VideoFrame', 'AudioData',
+    'EncodedVideoChunk', 'EncodedAudioChunk', 'SharedArrayBuffer', 'Atomics', 'WebAssembly', 'postMessage', 'close', 'navigator', 'crypto',
+    'Notification', 'OffscreenCanvas', 'createImageBitmap', 'eval', 'Function'];
+  deny.forEach(function (name) {
+    for (var o = self; o; o = _getProto(o)) {
+      if (_apply(hasOwn, o, [name])) {
+        try { delete o[name]; } catch (e) { /* ignore */ }
+        if (_apply(hasOwn, o, [name])) { try { _defProp(o, name, { value: undefined, writable: false, configurable: false }); } catch (e) { /* ignore */ } }
+      }
+    }
+  });
+  // turning a string into code: every route to a function constructor now throws
+  var stub = function () { throw new TypeError('动态执行代码被禁用'); };
+  [function () {}, function* () {}, async function () {}, async function* () {}].forEach(function (f) {
+    try { _defProp(_getProto(f), 'constructor', { value: stub, writable: false, configurable: false }); } catch (e) { /* ignore */ }
+  });
+  try { delete URL.createObjectURL; delete URL.revokeObjectURL; } catch (e) { /* ignore */ }
+  try { ['text', 'arrayBuffer', 'stream'].forEach(function (k) { delete Blob.prototype[k]; }); } catch (e) { /* ignore */ }
+  try { delete AbortSignal.timeout; delete AbortSignal.any; } catch (e) { /* ignore */ }
+  var s = seed >>> 0;
+  Math.random = function () {
+    s = (s + 0x6D2B79F5) >>> 0;
+    var t = s;
+    t = _imul(t ^ (t >>> 15), t | 1);
+    t ^= t + _imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  var logs = [], logN = 0;
+  function fmt(a) {
+    if (typeof a === 'string') return a;
+    try { var r = _stringify(a); return r === undefined ? _String(a) : r; } catch (e) { try { return _String(a); } catch (e2) { return '?'; } }
+  }
+  function mk(tag) {
+    return function () {
+      if (logN >= 120) return;
+      logN++;
+      var parts = [];
+      for (var i = 0; i < arguments.length && i < 8; i++) _apply(_push, parts, [fmt(arguments[i])]);
+      _apply(_push, logs, [tag + _apply(_slice, _apply(_join, parts, [' ']), [0, 240])]);
+    };
+  }
+  self.console = { log: mk(''), info: mk(''), debug: mk(''), warn: mk('! '), error: mk('✕ ') };
+  self.module = { exports: {} };
+  self.exports = self.module.exports;
+  function drain() { var l = logs; logs = []; return l; }
+  function msg(e) { try { return _apply(_slice, _String((e && e.message) || e), [0, 300]); } catch (x) { return '错误'; } }
+  function fn(name) {
+    var f;
+    try { f = (name === 'decide') ? (typeof decide === 'function' ? decide : null) : (typeof init === 'function' ? init : null); } catch (e) { f = null; }
+    if (!f && self.module && self.module.exports && typeof self.module.exports[name] === 'function') f = self.module.exports[name];
+    return f;
+  }
+  function pack(v) {
+    if (!v || typeof v !== 'object') return null;
+    function n(x) { x = typeof x === 'number' ? x : _Number(x); return _isFinite(x) ? x : 0; }
+    return { move: n(v.move), turn: n(v.turn), fire: !!v.fire, useProp: !!v.useProp, steer: n(v.steer) };
+  }
+  self.addEventListener('message', function (ev) {
+    // only messages the browser delivered from the engine count; an event the bot builds and dispatches itself is not trusted
+    if (!ev || ev.isTrusted !== true) return;
+    var m = ev.data;
+    if (!m) return;
+    if (m.t === 'i') {
+      var err = null;
+      try {
+        var f0 = fn('init');
+        if (f0) f0(m.info);
+        if (!fn('decide')) err = '没有找到 decide 函数';
+      } catch (e) { err = 'init 报错：' + msg(e); }
+      post({ t: 'r', err: err, logs: drain() });
+    } else if (m.t === 'k') {
+      var t0 = now(), act = null, er = null;
+      try { act = fn('decide')(m.s); } catch (e) { er = msg(e); }
+      // the clock stops after the result has been read, so work hidden in getters or then() counts against the budget too
+      var finish = function (v) {
+        var a = null;
+        try { a = pack(v); } catch (e) { er = er || msg(e); }
+        post({ t: 'a', k: m.k, a: a, ms: now() - t0, err: er, logs: drain() });
+      };
+      var thenable = false;
+      try { thenable = !!act && typeof act.then === 'function'; } catch (e) { er = er || msg(e); }
+      if (thenable) { try { act.then(finish, function (e) { er = msg(e); finish(null); }); } catch (e) { er = msg(e); finish(null); } }
+      else finish(act);
+    }
+  });
+}
+
+function buildWorkerSource(code, seed) {
+  const header = '(' + workerPrelude.toString() + ')(' + (seed >>> 0) + ');\n';
+  return { text: header + code + '\n;', offset: header.split('\n').length - 1 };
+}
+
+// ---------------------------------------------------------------- BotHost
+const IDLE = { move: 0, turn: 0, fire: false, useProp: false };
+
+class BotHost {
+  constructor(o) {
+    this.name = o.name; this.code = o.code; this.seed = o.seed >>> 0;
+    this.maxMisses = o.maxMisses || 3;
+    this.worker = null; this.url = null; this.dead = false; this.error = null;
+    this.reply = null; this.pendingK = -1; this.onReply = null; this.consecMiss = 0;
+    this.last = IDLE;
+    this.stats = { calls: 0, msSum: 0, msMax: 0, over: 0, miss: 0, errors: 0, empty: 0 };
+    this.logs = []; this.errs = [];
+  }
+
+  fail(text) { if (!this.error) this.error = text; if (this.errs.length < 5 && this.errs.indexOf(text) < 0) this.errs.push(text); }
+
+  absorb(m) {
+    if (m.logs && m.logs.length) { for (const l of m.logs) this.logs.push(l); if (this.logs.length > 60) this.logs.splice(0, this.logs.length - 60); }
+  }
+
+  start(info, timeoutMs) {
+    return new Promise((resolve) => {
+      const src = buildWorkerSource(this.code, this.seed);
+      try {
+        this.url = URL.createObjectURL(new Blob([src.text], { type: 'text/javascript' }));
+        this.worker = new Worker(this.url);
+      } catch (e) {
+        this.fail('无法创建沙盒线程：' + (e && e.message || e)); this.dead = true;
+        return resolve({ ok: false, err: this.error });
+      }
+      let done = false, tm = null;
+      const finish = (r) => { if (!done) { done = true; clearTimeout(tm); resolve(r); } };
+      tm = setTimeout(() => { this.fail('加载超时（顶层代码或 init 超过 ' + Math.round((timeoutMs || 2000) / 100) / 10 + ' 秒，或有语法错误）'); this.kill(); finish({ ok: false, err: this.error }); }, timeoutMs || 2000);
+      this.worker.onerror = (ev) => {
+        if (ev.preventDefault) ev.preventDefault();
+        const line = ev.lineno ? ev.lineno - src.offset : 0;
+        this.fail((ev.message || '脚本错误').replace(/^Uncaught\s*/, '') + (line > 0 ? '（第 ' + line + ' 行）' : ''));
+        this.stats.errors++;
+        if (!done) { this.dead = true; finish({ ok: false, err: this.error }); }
+      };
+      this.worker.onmessage = (ev) => {
+        const m = ev.data;
+        if (!m) return;
+        this.absorb(m);
+        if (m.t === 'r') { if (m.err) { this.fail(m.err); this.dead = true; finish({ ok: false, err: m.err }); } else finish({ ok: true }); }
+        else if (m.t === 'a' && m.k === this.pendingK) {
+          this.reply = m;
+          const cb = this.onReply; this.onReply = null;
+          if (cb) cb();
+        }
+      };
+      this.worker.postMessage({ t: 'i', info });
+    });
+  }
+
+  send(k, state) {
+    this.pendingK = k; this.reply = null;
+    try { this.worker.postMessage({ t: 'k', k, s: state }); } catch (e) { this.fail('状态无法传给 bot：' + e.message); this.dead = true; }
+  }
+
+  fallback() { return { move: this.last.move, turn: this.last.turn, fire: false, useProp: false, steer: this.last.steer || 0 }; }
+
+  collect(k, budgetMs) {
+    const r = this.reply, st = this.stats;
+    if (!r || r.k !== k) {
+      st.miss++; this.consecMiss++;
+      if (this.consecMiss >= this.maxMisses) { this.fail('bot 连续 ' + this.maxMisses + ' 帧无响应（疑似死循环），本局已停用'); this.kill(); }
+      return this.fallback();
+    }
+    this.consecMiss = 0; st.calls++; st.msSum += r.ms; if (r.ms > st.msMax) st.msMax = r.ms;
+    if (r.err) { st.errors++; this.fail('decide 报错：' + r.err); return this.fallback(); }
+    if (r.ms > budgetMs) { st.over++; return this.fallback(); }
+    if (!r.a) { st.empty++; return this.fallback(); }
+    this.last = r.a;
+    return r.a;
+  }
+
+  kill() {
+    this.dead = true;
+    if (this.worker) { try { this.worker.terminate(); } catch (e) { /* ignore */ } this.worker = null; }
+    if (this.url) { try { URL.revokeObjectURL(this.url); } catch (e) { /* ignore */ } this.url = null; }
+  }
+}
+
+// ---------------------------------------------------------------- BotPool (lockstep: the engine waits for every bot each tick)
+class BotPool {
+  constructor(hosts, budget) { this.hosts = hosts; this.budget = budget; }
+
+  decide(k, obs) {
+    const hosts = this.hosts, actions = new Array(hosts.length).fill(null), sent = [];
+    for (let i = 0; i < hosts.length; i++) {
+      const h = hosts[i];
+      if (!h || h.dead || !obs[i]) continue;
+      h.send(k, obs[i]);
+      if (!h.dead) sent.push(i);
+    }
+    if (!sent.length) return Promise.resolve(actions);
+    return new Promise((resolve) => {
+      let left = sent.length, timer = null;
+      const finishOne = () => { if (--left <= 0) { clearTimeout(timer); resolve(); } };
+      for (const i of sent) hosts[i].onReply = finishOne;
+      timer = setTimeout(resolve, this.budget.hardTimeoutMs);
+    }).then(() => {
+      for (const i of sent) { hosts[i].onReply = null; actions[i] = hosts[i].collect(k, this.budget.decideMs); }
+      return actions;
+    });
+  }
+
+  dispose() { for (const h of this.hosts) if (h) h.kill(); }
+}
+
+// ---------------------------------------------------------------- validateBot: a short dry run against the real engine
+async function validateBot(rawCode, name, E) {
+  const lint = lintBot(rawCode);
+  if (!lint.ok) return { ok: false, errors: lint.errors };
+  const slots = [0, 1, 2, 3, 4].map((i) => ({ id: i, name: i === 0 ? name : 'dummy' + i }));
+  const game = new E.Game({ slots });
+  game.beginRound(12345);
+  const host = new BotHost({ name, code: lint.code, seed: 777, maxMisses: game.cfg.budget.maxMisses });
+  const res = await host.start(game.info(0), game.cfg.budget.initMs);
+  if (!res.ok) { host.kill(); return { ok: false, errors: [host.error || '加载失败'] }; }
+  const pool = new BotPool([host], game.cfg.budget);
+  let ticks = 0, fired = 0, moved = 0;
+  const x0 = game.tanks[0].x, y0 = game.tanks[0].y;
+  while (ticks < 90 + 240 && !game.roundOver && !host.dead) {
+    const acts = await pool.decide(game.tick, [game.tanks[0].alive ? game.observe(0) : null]);
+    game.step([acts[0]]);
+    for (const e of game.events) if (e.type === 'fire' && e.id === 0) fired++;
+    ticks++;
+  }
+  moved = Math.hypot(game.tanks[0].x - x0, game.tanks[0].y - y0);
+  const st = host.stats, errs = host.errs.slice(), avg = st.calls ? st.msSum / st.calls : 0;
+  const out = { ok: errs.length === 0 && !host.dead, errors: errs, avgMs: avg, maxMs: st.msMax, over: st.over, empty: st.empty, fired, moved, bytes: lint.code.length, code: lint.code };
+  if (st.empty > st.calls * 0.5) { out.ok = false; out.errors.push('decide 没有返回动作对象（应返回 { move, turn, fire, useProp }）'); }
+  host.kill();
+  return out;
+}
+
+const BANNED = RULES.map((r) => ({ word: r.word, why: r.why }));
+
+root.TankBots = { lintBot, extractCode, normalizeExports, stripNonCode, buildWorkerSource, BotHost, BotPool, validateBot, MAX_CODE_BYTES, BANNED };
+})(typeof self !== 'undefined' ? self : this);
+
+/* Placeholder bots shipped with the page so the arena is never empty. They are NOT part of the spec given to the AIs. */
+(function (root) {
+'use strict';
+
+const WANDERER = `// 占位 bot：直线前进，前方有墙就转向；敌人在正前方就开火
+let walls = [];
+let turnDir = 1;
+let turnUntil = 0;
+function init(info) { walls = info.map.walls; }
+function blocked(x, y, a, d) {
+  for (let s = 12; s <= d; s += 8) {
+    const px = x + Math.cos(a) * s, py = y + Math.sin(a) * s;
+    for (const w of walls) if (px > w.x1 - 16 && px < w.x2 + 16 && py > w.y1 - 16 && py < w.y2 + 16) return true;
+  }
+  return false;
+}
+function decide(s) {
+  const me = s.me;
+  if (!me.alive) return {};
+  if (s.time > turnUntil && blocked(me.x, me.y, me.angle, 60)) { turnDir = Math.random() < 0.5 ? -1 : 1; turnUntil = s.time + 0.5; }
+  const turning = s.time < turnUntil;
+  let fire = false;
+  for (const e of s.enemies) {
+    if (!e.alive) continue;
+    const da = Math.atan2(e.y - me.y, e.x - me.x) - me.angle;
+    if (Math.abs(Math.atan2(Math.sin(da), Math.cos(da))) < 0.12) fire = true;
+  }
+  return { move: turning ? 0.2 : 1, turn: turning ? turnDir : 0, fire: fire, useProp: !!me.weapon && fire };
+}
+`;
+
+const HUNTER = `// 占位 bot：沿迷宫格子走向最近的敌人，对准后开火，拿到道具就用
+let map = null;
+function init(info) { map = info.map; }
+function cellOf(x, y) {
+  return { c: Math.min(map.cols - 1, Math.max(0, Math.floor(x / map.cell))), r: Math.min(map.rows - 1, Math.max(0, Math.floor(y / map.cell))) };
+}
+function nextPoint(me, t) {
+  const a = cellOf(me.x, me.y), b = cellOf(t.x, t.y);
+  if (a.c === b.c && a.r === b.r) return { x: t.x, y: t.y };
+  const prev = new Map(), q = [[a.c, a.r]];
+  prev.set(a.c + ',' + a.r, null);
+  while (q.length) {
+    const cur = q.shift(), c = cur[0], r = cur[1], cl = map.cells[r][c];
+    if (c === b.c && r === b.r) break;
+    const nb = [];
+    if (!cl.e) nb.push([c + 1, r]);
+    if (!cl.w) nb.push([c - 1, r]);
+    if (!cl.s) nb.push([c, r + 1]);
+    if (!cl.n) nb.push([c, r - 1]);
+    for (const n of nb) { const k = n[0] + ',' + n[1]; if (!prev.has(k)) { prev.set(k, cur); q.push(n); } }
+  }
+  let cur = [b.c, b.r];
+  if (!prev.has(cur.join(','))) return { x: t.x, y: t.y };
+  let p = prev.get(cur.join(','));
+  while (p && !(p[0] === a.c && p[1] === a.r)) { cur = p; p = prev.get(cur.join(',')); }
+  return { x: (cur[0] + 0.5) * map.cell, y: (cur[1] + 0.5) * map.cell };
+}
+function angDiff(a, b) { const d = b - a; return Math.atan2(Math.sin(d), Math.cos(d)); }
+function decide(s) {
+  const me = s.me;
+  if (!me.alive) return {};
+  let best = null, bd = 1e9;
+  for (const e of s.enemies) if (e.alive) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } }
+  if (!best) return {};
+  const wp = nextPoint(me, best);
+  const diff = angDiff(me.angle, Math.atan2(wp.y - me.y, wp.x - me.x));
+  const aim = angDiff(me.angle, Math.atan2(best.y - me.y, best.x - me.x));
+  const w = me.weapon ? me.weapon.type : null;
+  return {
+    move: Math.abs(diff) > 1.0 ? 0 : 1,
+    turn: Math.max(-1, Math.min(1, diff * 3)),
+    fire: Math.abs(aim) < 0.1 && bd < 420,
+    useProp: !!w && w !== 'rapid' && w !== 'triple' && bd < 320 && Math.abs(aim) < 0.2,
+  };
+}
+`;
+
+const SENTRY = `// 占位 bot：原地不动，转向最近的敌人，对准就开火
+function decide(s) {
+  const me = s.me;
+  if (!me.alive) return {};
+  let best = null, bd = 1e9;
+  for (const e of s.enemies) if (e.alive) { const d = Math.hypot(e.x - me.x, e.y - me.y); if (d < bd) { bd = d; best = e; } }
+  if (!best) return {};
+  const d0 = Math.atan2(best.y - me.y, best.x - me.x) - me.angle;
+  const d = Math.atan2(Math.sin(d0), Math.cos(d0));
+  return { turn: Math.max(-1, Math.min(1, d * 4)), fire: Math.abs(d) < 0.08, useProp: !!me.weapon && Math.abs(d) < 0.1 };
+}
+`;
+
+root.TankDemoBots = [
+  { key: 'hunter', label: '占位·追击', code: HUNTER },
+  { key: 'wanderer', label: '占位·巡游', code: WANDERER },
+  { key: 'sentry', label: '占位·哨兵', code: SENTRY },
+];
+})(typeof self !== 'undefined' ? self : this);
+
+/* Builds the text that is handed to each AI. It states WHAT to write (functions, data formats, rules, limits)
+   and never HOW to play. Every number comes from the engine's own config, so the text cannot drift from the game. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.TankSpec = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+'use strict';
+
+const f = (x) => String(+Number(x).toFixed(4));
+
+function buildSpec(E, B, mapDef) {
+  const cfg = E.CONFIG;
+  const game = new E.Game({ slots: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }], map: mapDef || undefined });
+  const info = game.info(0), R = info.rules, M = info.map, P = R.props;
+  const muzzle = R.tank.length / 2 + R.bullet.radius + cfg.bullet.muzzleGap;
+  const kb = Math.round(B.MAX_CODE_BYTES / 1024);
+  const banned = B.BANNED.map((b) => '`' + b.word + '`').join('、');
+  const rulesJson = '{\n' + Object.keys(R).map((k) => '  ' + JSON.stringify(k) + ': ' + JSON.stringify(R[k])).join(',\n') + '\n}';
+  const L = [];
+  const add = (...a) => { for (const s of a) L.push(s); };
+
+  add('# TANK ARENA · Bot 编写说明', '',
+    '你要为一辆坦克编写 bot（JavaScript 代码）。多个 AI 各写一个 bot，在同一个迷宫里对战。比赛由平台模拟，你只需要写 bot 的决策代码。如何决策完全由你自己设计，本说明只描述接口、规则和限制。', '');
+
+  add('## 1. 你要写的功能', '',
+    '| 函数 | 调用时机 | 作用 |', '|---|---|---|',
+    '| `decide(state)` | 必须提供。每个逻辑帧调用一次（每秒 ' + R.tickRate + ' 帧，倒计时阶段也会调用，此时输出被忽略） | 读取当前局面，返回这一帧的操作 |',
+    '| `init(info)` | 可选。每局开始前调用一次 | 接收本局的规则数值和地图 |', '',
+    '除这两个函数外，可以自行定义任意辅助函数和变量。', '');
+
+  add('## 2. 交付要求', '',
+    '- 只回复一个 ```js 代码块，代码块之外不要写任何文字。',
+    '- 单个文件的纯 JavaScript（ES2020）。不使用 `import` / `export` / `require`，不使用外部库。',
+    '- 代码不超过 ' + kb + ' KB。',
+    '- 提交前自行确认：`decide` 同步返回一个对象；不依赖第 5 节列出的沙盒禁用能力。',
+    '- 除接口和规则外没有任何策略要求：怎么打、用什么算法，完全由你设计。', '');
+
+  add('## 3. 数据格式', '',
+    '### 3.1 坐标与单位', '',
+    '- 长度单位是像素（px），时间单位是秒，角度单位是弧度。',
+    '- 原点在场地左上角，x 向右增大，y 向下增大。',
+    '- `angle` 是坦克朝向，范围 (-π, π]。0 指向 +x（右），π/2 指向 +y（下）。`turn` 为正时 `angle` 增大。`move` 为正时沿 `angle` 方向前进。', '',
+    '### 3.2 `init(info)` 的参数', '',
+    '| 字段 | 含义 |', '|---|---|',
+    '| `info.you` | `{ id, name }`，你的编号和名字 |',
+    '| `info.round` | 本赛季的第几局 |',
+    '| `info.rules` | 本局全部规则数值，完整内容见下面的 JSON |',
+    '| `info.map` | 地图，结构见下 |', '',
+    '`info.rules`（本场的实际数值，字段名和单位以此为准）：', '', '```json', rulesJson, '```', '',
+    '`info.map` 的结构：', '',
+    '| 字段 | 含义 |', '|---|---|',
+    '| `name`, `width`, `height` | 地图名 ' + M.name + '；场地宽、高（' + M.width + ' × ' + M.height + '） |',
+    '| `cols`, `rows`, `cell`, `wallThickness` | 列数 ' + M.cols + '、行数 ' + M.rows + '、每格边长 ' + M.cell + '、墙厚 ' + M.wallThickness + ' |',
+    '| `walls` | 全部墙体（含四周边界），每项是轴对齐矩形 `{ x1, y1, x2, y2 }`（x1 < x2，y1 < y2） |',
+    '| `cells` | `cells[row][col]` 是 `{ n, e, s, w }`，值为 `true` 表示该格对应方向（上、右、下、左）的边上有墙 |', '',
+    '### 3.3 `decide(state)` 的参数', '',
+    '| 字段 | 含义 |', '|---|---|',
+    '| `state.tick` | 本局已过的帧数（含倒计时） |',
+    '| `state.time` | 战斗开始后经过的秒数（倒计时阶段为 0） |',
+    '| `state.phase` | `"countdown"`、`"fight"` 或 `"ending"` |',
+    '| `state.me` | 自己：`{ id, name, x, y, angle, alive, ammo, ammoRegenIn, fireCooldown, shield, weapon }` |',
+    '| `state.enemies` | 其他坦克（含已死亡的）：`[{ id, name, x, y, angle, alive, shield, weapon }]` |',
+    '| `state.bullets` | 场上的子弹和碎片：`[{ id, owner, kind, x, y, vx, vy, radius, timeLeft }]` |',
+    '| `state.bombs` | 飞行中的破片弹：`[{ id, owner, x, y, vx, vy, fuseLeft }]` |',
+    '| `state.missiles` | 追踪弹：`[{ id, owner, x, y, angle, vx, vy, timeLeft }]`（`angle` 是飞行方向） |',
+    '| `state.mines` | 地雷：`[{ id, owner, x, y, armed, timeLeft }]` |',
+    '| `state.items` | 场上尚未被拾取的道具（还没刷新的不会出现）：`[{ id, type, x, y, timeLeft }]` |', '',
+    '字段说明：',
+    '',
+    '- `x, y` 是坦克中心；`vx, vy` 是速度（px/s）；`owner` 是发射者的 `id`；`timeLeft`、`fuseLeft` 的单位是秒。',
+    '- `me.ammo`：当前弹药数。`me.ammoRegenIn`：距下一发弹药恢复还有几秒（弹药已满时为 0）。`me.fireCooldown`：距下次可开火还有几秒。',
+    '- `me.shield`、`enemies[].shield`：是否带着护盾。',
+    '- `me.weapon`：`null`，或 `{ type, timeLeft }`。`type` 取 `"rapid"`、`"triple"`、`"laser"`、`"homing"`、`"frag"`、`"mine"`；`timeLeft` 对连发、三连发是剩余秒数，对一次性道具是 `null`。`enemies[].weapon` 只有 `type` 字符串或 `null`。',
+    '- `bullets[].kind`：`"bullet"`（普通子弹）或 `"frag"`（破片弹的碎片）。',
+    '- `mines[].armed`：地雷是否已进入可引爆状态。',
+    '- `items[].type`：`"shield"`、`"rapid"`、`"triple"`、`"laser"`、`"homing"`、`"frag"`、`"mine"`。',
+    '- `state.me.alive` 为 `false` 之后不会再调用 `decide`。', '',
+    '### 3.4 `decide` 的返回值', '',
+    '```',
+    '{ move: number, turn: number, fire: boolean, useProp: boolean, steer: number }',
+    '```', '',
+    '| 字段 | 含义 |', '|---|---|',
+    '| `move` | -1 到 1。正数前进，负数后退，按比例换算成速度 |',
+    '| `turn` | -1 到 1。正数使 `angle` 增大，负数减小，按比例换算成转速 |',
+    '| `fire` | `true` 表示本帧尝试开火 |',
+    '| `useProp` | `true` 表示本帧尝试使用持有的一次性道具 |',
+    '| `steer` | 可选，-1 到 1。操控自己发射的追踪弹转向：正数使追踪弹的飞行方向角增大，负数减小，按比例换算成转速（见 4.5）；没有追踪弹时无效 |', '');
+
+  add('## 4. 游戏规则（由平台的引擎执行）', '',
+    '### 4.1 场地', '',
+    '- 场地是 ' + M.cols + ' × ' + M.rows + ' 格的迷宫，每格 ' + M.cell + ' px，整体 ' + M.width + ' × ' + M.height + ' px。四周是边界墙，内部有固定的墙。墙是不可穿越的矩形，厚度 ' + M.wallThickness + ' px（完整数据见 `info.map.walls`）。',
+    '- 出生点和初始朝向由平台随机分配。', '',
+    '### 4.2 坦克', '',
+    '- 碰撞体是以 `(x, y)` 为中心、沿 `angle` 方向放置的矩形：长 ' + R.tank.length + '（含炮管）、宽 ' + R.tank.width + '。',
+    '- 坦克不能穿过墙，也不能穿过其他存活的坦克；碰到时会被推开。',
+    '- 没有加减速：本帧的 `move`、`turn` 立即按比例生效，同一帧可以同时移动和转向。',
+    '- 前进最大速度 ' + R.tank.maxSpeed + ' px/s，后退最大速度 ' + R.tank.maxReverseSpeed + ' px/s，最大转速 ' + R.tank.maxTurnRate + ' rad/s。',
+    '- 每辆坦克只有 1 条命。被子弹、碎片、激光、追踪弹或地雷击中即死亡（护盾可以抵消，见 4.5），死亡后本局不再复活。', '',
+    '### 4.3 开火、子弹与弹药', '',
+    '- `fire: true` 时，满足以下全部条件才会发射：弹药 ≥ 1；开火冷却已结束（' + R.ammo.fireCooldown + ' 秒）；自己场上的普通子弹少于 ' + R.ammo.maxLiveBullets + ' 颗。',
+    '- 弹药上限 ' + R.ammo.max + ' 发，每局开始时是满的。弹药不满时，每 ' + f(R.ammo.regenSeconds) + ' 秒恢复 1 发。',
+    '- 子弹半径 ' + R.bullet.radius + '，速度恒为 ' + R.bullet.speed + ' px/s，出生在坦克中心沿 `angle` 方向前方 ' + f(muzzle) + ' px 处。',
+    '- 子弹碰到墙时按镜面反射，速度不变，反弹次数没有上限。子弹存活 ' + f(R.bullet.life) + ' 秒后消失；击中坦克后消失。',
+    '- 子弹之间互相穿过。子弹对所有坦克有效，包括发射者自己；但发射后 ' + f(R.bullet.ownerImmunity) + ' 秒内不会击中发射者。', '',
+    '### 4.4 回合与得分', '',
+    '- 每局流程：倒计时 ' + f(R.round.countdown) + ' 秒（`"countdown"`，不能行动）→ 战斗（`"fight"`）→ 存活坦克 ≤ 1 辆后再过 ' + f(cfg.round.endDelay) + ' 秒结算（`"ending"`，这期间弹丸继续生效）。',
+    '- 战斗时限 ' + R.round.timeLimit + ' 秒。到时仍有多辆存活，本局没有胜者。',
+    '- 得分：只有结算时唯一存活的坦克 +' + R.points.win + '。击杀、被击杀、被自己的弹丸或地雷杀死都不加分也不扣分。赛季总分是各局得分之和。', '',
+    '### 4.5 道具', '',
+    '- 刷新：战斗开始后第 ' + R.items.firstAt + ' 秒出现第一个，之后每隔 ' + R.items.gapMin + ' 到 ' + R.items.gapMax + ' 秒（随机）刷新一个。场上已有 ' + R.items.maxOnField + ' 个时跳过该次刷新。七种道具等概率随机，出现在随机的格子中心。' + R.items.life + ' 秒内无人拾取就消失。',
+    '- 拾取：坦克碰撞矩形与道具中心的距离 ≤ ' + R.items.pickupRadius + ' px 时自动拾取，任何坦克都可以拾取。',
+    '- 持有：护盾单独计算，最多 1 层。其余六种道具同一时刻只能持有 1 个，拾取新的会替换旧的。',
+    '- 使用：连发、三连发、护盾拾取后自动生效，不需要 `useProp`。激光、追踪弹、破片弹、地雷是一次性道具，持有时 `useProp: true` 即使用；同一帧 `fire` 也为 `true` 时只使用道具。使用后 ' + f(R.ammo.propCooldown) + ' 秒内不能再开火或使用道具。', '',
+    '| 道具 | 效果 |', '|---|---|',
+    '| 护盾 `shield` | 没有时间限制。抵消下一次命中（任何来源，包括自己的弹丸）后立即消失，没有无敌时间：之后的任何一次命中都会致命 |',
+    '| 连发 `rapid` | ' + P.rapid.duration + ' 秒内，开火冷却缩短为 ' + f(P.rapid.cooldown) + ' 秒，且开火不消耗弹药。仍受场上普通子弹数量上限约束 |',
+    '| 三连发 `triple` | ' + P.triple.duration + ' 秒内，每次开火同时发射 3 发子弹，方向为 `angle`、`angle ± ' + f(P.triple.spread) + '` 弧度，只消耗 1 发弹药，冷却同普通开火 |',
+    '| 激光 `laser` | 一次性。使用时瞬间从坦克中心沿 `angle` 射出一条光束，遇墙镜面反射，最多反射 ' + P.laser.bounces + ' 次。光束经过的每辆其他坦克（碰撞矩形外扩 1.5 px）都受到一次命中。不会伤到使用者。光束显示 ' + f(P.laser.beamTime) + ' 秒 |',
+    '| 追踪弹 `homing` | 一次性。使用时从炮口沿 `angle` 方向发射一枚追踪弹：速度 ' + P.homing.speed + ' px/s，半径 ' + P.homing.radius + '，存活 ' + P.homing.life + ' 秒。它不会自动追踪：由发射者的 bot 每帧用返回值里的 `steer` 操控转向，最大转向速度 ' + P.homing.turnRate + ' rad/s（`steer` 为 0 时直线飞行）。同时有多枚时，`steer` 对自己所有的追踪弹生效；发射者死亡后追踪弹保持当前方向直线飞行。碰墙不反弹而是沿墙滑行，碰到敌方坦克时爆炸并命中。不会伤到使用者。被任何非发射者的子弹或碎片击中时，追踪弹和那颗弹丸一起消失 |',
+    '| 破片弹 `frag` | 一次性。使用时从炮口发射一枚手雷：速度 ' + P.frag.speed + ' px/s，半径 ' + P.frag.radius + '，碰墙反弹。' + P.frag.fuse + ' 秒后爆炸，或碰到非发射者的坦克时立即爆炸。爆炸产生 ' + P.frag.pieces + ' 块碎片，方向均匀分布，速度 ' + P.frag.pieceSpeed + ' px/s，半径 ' + P.frag.pieceRadius + '，存活 ' + P.frag.pieceLife + ' 秒，碰墙反弹，击中坦克后消失。碎片可以击中任何坦克，包括发射者，但爆炸后 ' + f(P.frag.pieceGrace) + ' 秒内不会击中发射者。手雷本体不造成伤害 |',
+    '| 地雷 `mine` | 一次性。使用时放在坦克正后方（紧贴车尾；车尾被墙挡住时放在坦克中心），半径 ' + P.mine.radius + '。放下 ' + f(P.mine.arm) + ' 秒后进入可引爆状态（`armed`）；此后任何坦克的碰撞矩形与地雷的距离 ≤ ' + P.mine.trigger + ' px 就会引爆。爆炸范围 ' + P.mine.blast + ' px（坦克碰撞矩形到地雷的距离 ≤ ' + P.mine.blast + '），范围内且地雷与坦克中心之间没有墙的坦克全部被击杀（护盾可抵消）。放置者在第一次离开地雷 ' + (P.mine.trigger + P.mine.ownerMargin) + ' px 范围之前不会引爆它，也不会被炸到，离开之后与其他坦克相同。' + P.mine.life + ' 秒后自动消失 |', '');
+
+  add('## 5. 运行环境与限制', '',
+    '- 每个 bot 独立运行在隔离的沙盒里，每局重新创建。全局变量不会保留到下一局。',
+    '- `decide` 必须同步返回，每次调用不得超过 ' + R.budget.decideMs + ' ms。`init` 加上顶层代码合计不得超过 ' + R.budget.initMs + ' ms。',
+    '- 可以使用 JavaScript 标准内置对象（`Math`、`JSON`、`Array`、`Map`、`Set`、类型化数组、`Date` 等）。`Math.random` 可用，由平台按局和席位播种。',
+    '- `console.log` 的输出只显示在调试面板里，对比赛没有影响。',
+    '- 无法使用：网络、定时器、DOM、存储、子线程、线程间通信、动态执行代码、WebAssembly、共享内存。',
+    '- 下面这些标识符指向的就是上面被禁用的能力，用到时那一句会直接报错或无效；代码其余部分照常运行，平台不会因为出现这些词而整份拒收你的代码：' + banned + '。',
+    '- 除此之外对写法没有任何限制：算法、数据结构、代码组织方式完全由你决定，平台也不会因为代码风格或复杂度拒绝你。', '',
+    '### 无效输出的处理', '',
+    '- `decide` 抛出异常、单次超过 ' + R.budget.decideMs + ' ms、或返回的不是对象时：本帧沿用上一帧的 `move` 和 `turn`，`fire` 与 `useProp` 按 `false` 处理。',
+    '- 超过 ' + cfg.budget.hardTimeoutMs + ' ms 仍没有返回时，本帧同样按上一条处理；连续 ' + cfg.budget.maxMisses + ' 帧没有返回，本局停用这个 bot。',
+    '- `init` 抛出异常或超时：这个 bot 本局无法行动。',
+    '- 返回对象中缺少的字段按 `0` / `false` 处理；`move`、`turn` 不是有限数字时按 `0` 处理，超出 [-1, 1] 的值截断到范围内；`fire`、`useProp` 按布尔值处理。', '');
+
+  add('## 6. 公平性保证', '',
+    '- 所有规则（速度、转速、弹药、冷却、碰撞、伤害、道具效果、得分）都由平台引擎执行。bot 只能提交上面 5 个字段的意图，不能直接修改坦克位置、弹药、道具、分数或任何游戏状态。',
+    '- 超出规则的请求会被截断或忽略：弹药为 0 时 `fire` 无效，没有一次性道具时 `useProp` 无效，`move` 和 `turn` 超出范围时被截断。',
+    '- `state` 里只有所有玩家在画面上都能看到的公开信息。看不到其他 bot 的代码和内部状态，也看不到尚未刷新的道具。',
+    '- 平台不提供 bot 之间的通信方式，bot 也无法访问引擎、页面或网络。',
+    '- 所有 bot 使用同一套引擎、同一份规则和同样的时间限制。', '');
+
+  add('## 7. 代码骨架', '',
+    '只给出两个函数的签名，决策部分由你来写：', '',
+    '```js',
+    'function init(info) {',
+    '  // 可选：每局开始前调用一次',
+    '}',
+    '',
+    'function decide(state) {',
+    '  return { move: 0, turn: 0, fire: false, useProp: false };',
+    '}',
+    '```', '');
+
+  return L.join('\n');
+}
+
+return { buildSpec };
+});
+
+/* Canvas renderer. All drawing happens in world units (the engine's px). The board is always a white sheet, like the video. */
+(function (root) {
+'use strict';
+const TAU = Math.PI * 2;
+const BOARD = '#fdfdfb', WALL = '#262a33', INK = '#1b2030';
+
+const PROP = {
+  shield: { name: '护盾', color: '#3b8fe0' },
+  rapid: { name: '连发', color: '#d9a21f' },
+  triple: { name: '三连发', color: '#2fa866' },
+  laser: { name: '激光', color: '#d9455f' },
+  homing: { name: '追踪弹', color: '#e0662b' },
+  frag: { name: '破片弹', color: '#2fa89a' },
+  mine: { name: '地雷', color: '#2c3350' },
+};
+
+// ---- prop glyphs on a 24 x 24 grid, drawn like the icons on the rules slide
+function glyph(c, type, col) {
+  c.strokeStyle = col; c.fillStyle = col; c.lineCap = 'round'; c.lineJoin = 'round'; c.lineWidth = 2.3;
+  c.beginPath();
+  if (type === 'shield') {
+    c.moveTo(12, 4.5); c.lineTo(18.5, 7); c.lineTo(18.5, 12); c.bezierCurveTo(18.5, 15.8, 15.8, 18.6, 12, 19.8);
+    c.bezierCurveTo(8.2, 18.6, 5.5, 15.8, 5.5, 12); c.lineTo(5.5, 7); c.closePath(); c.fill();
+  } else if (type === 'rapid') {
+    c.moveTo(6.5, 6.5); c.lineTo(12, 12); c.lineTo(6.5, 17.5); c.moveTo(12.5, 6.5); c.lineTo(18, 12); c.lineTo(12.5, 17.5); c.stroke();
+  } else if (type === 'triple') {
+    c.moveTo(17, 6.5); c.lineTo(8, 12); c.lineTo(17, 17.5); c.moveTo(8, 12); c.lineTo(19, 12); c.stroke();
+  } else if (type === 'laser') {
+    c.moveTo(8, 16); c.lineTo(17, 7); c.stroke();
+    c.beginPath(); c.arc(7.6, 16.4, 2.7, 0, TAU); c.fill();
+  } else if (type === 'homing') {
+    c.moveTo(6, 6.5); c.lineTo(18.5, 12); c.lineTo(6, 17.5); c.lineTo(9, 12); c.closePath(); c.fill();
+  } else if (type === 'frag') {
+    c.arc(12, 12, 3, 0, TAU); c.fill(); c.lineWidth = 1.9;
+    for (let k = 0; k < 8; k++) { const a = k * TAU / 8; c.beginPath(); c.moveTo(12 + Math.cos(a) * 5.8, 12 + Math.sin(a) * 5.8); c.lineTo(12 + Math.cos(a) * 8.6, 12 + Math.sin(a) * 8.6); c.stroke(); }
+  } else if (type === 'mine') {
+    c.lineWidth = 1.9;
+    for (let k = 0; k < 8; k++) { const a = k * TAU / 8 + 0.4; c.beginPath(); c.moveTo(12 + Math.cos(a) * 6, 12 + Math.sin(a) * 6); c.lineTo(12 + Math.cos(a) * 9, 12 + Math.sin(a) * 9); c.stroke(); }
+    c.beginPath(); c.arc(12, 12, 5.2, 0, TAU); c.fill();
+    c.fillStyle = '#e0452b'; c.beginPath(); c.arc(12, 12, 2, 0, TAU); c.fill();
+  }
+}
+
+function rrect(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r); c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+function drawBadge(c, type, cx, cy, size, alpha) {
+  const col = PROP[type].color;
+  c.save(); c.globalAlpha = alpha == null ? 1 : alpha;
+  c.translate(cx - size / 2, cy - size / 2); c.scale(size / 24, size / 24);
+  c.fillStyle = '#ffffff'; rrect(c, 1.2, 1.2, 21.6, 21.6, 5); c.fill();
+  c.lineWidth = 2.2; c.strokeStyle = col; rrect(c, 1.2, 1.2, 21.6, 21.6, 5); c.stroke();
+  glyph(c, type, col);
+  c.restore();
+}
+
+const iconCache = {};
+function iconURL(type, px) {
+  const key = type + ':' + px;
+  if (iconCache[key]) return iconCache[key];
+  const cv = document.createElement('canvas'); cv.width = cv.height = px;
+  const c = cv.getContext('2d');
+  drawBadge(c, type, px / 2, px / 2, px - 1, 1);
+  return (iconCache[key] = cv.toDataURL('image/png'));
+}
+
+// ---- tank. Local frame: +x is forward. The whole drawing sits inside the 42 x 24 collision rectangle.
+function drawTank(c, pal, o) {
+  const main = o.gray ? '#c9ccd3' : pal.main, dark = o.gray ? '#8d919b' : pal.dark, light = o.gray ? '#dfe1e6' : pal.light;
+  c.lineJoin = 'round';
+  c.fillStyle = dark; c.strokeStyle = dark; c.lineWidth = 1;
+  c.fillRect(-21, -12, 30, 5); c.fillRect(-21, 7, 30, 5);                       // tracks
+  c.fillStyle = main; c.strokeStyle = dark; c.lineWidth = 1.4;
+  rrect(c, -19, -7.5, 27, 15, 2.5); c.fill(); c.stroke();                         // hull
+  c.fillStyle = dark; c.fillRect(-4, -2.2, 25, 4.4);                              // barrel
+  c.fillStyle = light; c.beginPath(); c.arc(-4, 0, 6.6, 0, TAU); c.fill(); c.stroke(); // turret
+  c.fillStyle = dark; c.beginPath(); c.arc(-4, 0, 2.1, 0, TAU); c.fill();
+}
+
+function tankIconURL(pal, px) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = px;
+  const c = cv.getContext('2d');
+  c.translate(px / 2, px / 2); c.rotate(-Math.PI / 2); const s = px / 50; c.scale(s, s);
+  drawTank(c, pal, {});
+  return cv.toDataURL('image/png');
+}
+
+class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.scale = 1; this.W = 880; this.H = 550;
+  }
+
+  resize(cssW, dpr) {
+    const w = Math.max(2, Math.round(cssW * dpr));
+    if (this.canvas.width !== w) this.canvas.width = w;
+  }
+
+  // live ammo monitor, one row per tank, drawn inside the side rail
+  drawMonitor(c, g, pal) {
+    const T = g.tanks;
+    const RAIL = Renderer.RAIL;
+    const rowH = 19, x = 12, y = 12, w = RAIL - 24, padX = 10, titleH = 16;
+    const h = titleH + T.length * rowH + 10;
+    c.save();
+    c.fillStyle = '#fdfdfb';
+    c.strokeStyle = 'rgba(27, 32, 48, .14)'; c.lineWidth = 1;
+    rrect(c, x, y, w, h, 9); c.fill(); c.stroke();
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillStyle = 'rgba(27, 32, 48, .5)';
+    c.font = '800 9px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    c.fillText('弹药 · 道具', x + padX, y + 11);
+    const maxAmmo = g.cfg.ammo.max;
+    T.forEach((t, i) => {
+      const ry = y + titleH + i * rowH + rowH / 2;
+      const p = pal[t.id];
+      c.globalAlpha = t.alive ? 1 : 0.3;
+      c.fillStyle = p ? p.main : '#999';
+      rrect(c, x + padX, ry - 4.5, 9, 9, 2); c.fill();
+      c.fillStyle = '#1b2030';
+      c.font = '700 10px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      c.fillText(t.name, x + padX + 14, ry, 50);
+      const ax = x + 78, step = Math.min(7.4, 46 / maxAmmo);
+      for (let k = 0; k < maxAmmo; k++) {
+        c.fillStyle = k < t.ammo ? (p ? p.dark : '#333') : 'rgba(27, 32, 48, .12)';
+        c.fillRect(ax + k * step, ry - 4, step * 0.66, 8);
+      }
+      c.fillStyle = 'rgba(27, 32, 48, .55)';
+      c.font = '700 9px ui-monospace, Menlo, Consolas, monospace';
+      c.fillText(String(t.ammo), ax + maxAmmo * step + 2, ry + 0.5);
+      if (t.weapon) drawBadge(c, t.weapon.type, x + w - 24, ry, 13, 1);
+      if (t.shield) { c.fillStyle = 'rgba(59, 143, 224, .95)'; c.beginPath(); c.arc(x + w - 8, ry, 4, 0, TAU); c.fill(); }
+      c.globalAlpha = 1;
+    });
+    c.restore();
+  }
+
+  draw(v) {
+    const c = this.ctx, g = v.game, now = v.now, pal = v.pal;
+    this.W = g.map.width; this.H = g.map.height;
+    const RAIL = Renderer.RAIL, totalW = this.W + RAIL;
+    const wantH = Math.max(2, Math.round(this.canvas.width * this.H / totalW));
+    if (this.canvas.height !== wantH) this.canvas.height = wantH;
+    this.scale = this.canvas.width / totalW;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = BOARD; c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+    // side rail: the ammo monitor lives here, so it never covers the arena
+    c.fillStyle = 'rgba(27, 32, 48, .05)'; c.fillRect(0, 0, RAIL, this.H);
+    c.strokeStyle = 'rgba(27, 32, 48, .13)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(RAIL - 0.5, 0); c.lineTo(RAIL - 0.5, this.H); c.stroke();
+    c.save(); c.translate(RAIL, 0);
+
+    // faint graph-paper grid: distances and the cell size read at a glance
+    c.strokeStyle = 'rgba(27, 32, 48, .045)'; c.lineWidth = 1;
+    c.beginPath();
+    for (let gx = g.map.cell; gx < this.W - 1; gx += g.map.cell) { c.moveTo(gx, 0); c.lineTo(gx, this.H); }
+    for (let gy = g.map.cell; gy < this.H - 1; gy += g.map.cell) { c.moveTo(0, gy); c.lineTo(this.W, gy); }
+    c.stroke();
+
+    c.fillStyle = WALL;
+    for (const w of g.map.walls) c.fillRect(w.x1, w.y1, w.x2 - w.x1, w.y2 - w.y1);
+    // crisp outer frame: the boundary walls sit centred on the board edge, so only half of them lands on it
+    c.strokeStyle = WALL; c.lineWidth = 8;
+    c.strokeRect(4, 4, this.W - 8, this.H - 8);
+
+    const P = g.cfg.props;
+    for (const it of g.items) {
+      const pulse = 1 + 0.07 * Math.sin(now * 6), blink = it.life < 4 && Math.floor(now * 5) % 2 === 0;
+      c.strokeStyle = PROP[it.type].color; c.globalAlpha = 0.45; c.lineWidth = 2.2;
+      c.beginPath(); c.arc(it.x, it.y, 19, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, it.life) / g.cfg.items.life); c.stroke();
+      c.globalAlpha = 1;
+      drawBadge(c, it.type, it.x, it.y, 26 * pulse, blink ? 0.45 : 1);
+    }
+
+    for (const m of g.mines) {
+      const armed = m.age >= P.mine.arm, own = pal[m.owner], blink = armed && Math.floor(now * 4) % 2 === 0;
+      if (armed) { c.strokeStyle = 'rgba(217,69,95,.38)'; c.lineWidth = 1.2; c.setLineDash([4, 4]); c.beginPath(); c.arc(m.x, m.y, P.mine.trigger, 0, TAU); c.stroke(); c.setLineDash([]); }
+      c.strokeStyle = '#1c1f26'; c.lineWidth = 1.6;
+      for (let k = 0; k < 8; k++) { const a = k * TAU / 8 + 0.4; c.beginPath(); c.moveTo(m.x + Math.cos(a) * 7, m.y + Math.sin(a) * 7); c.lineTo(m.x + Math.cos(a) * 11, m.y + Math.sin(a) * 11); c.stroke(); }
+      c.fillStyle = '#3a3f4b'; c.beginPath(); c.arc(m.x, m.y, P.mine.radius, 0, TAU); c.fill();
+      c.strokeStyle = own ? own.main : '#888'; c.lineWidth = 2; c.beginPath(); c.arc(m.x, m.y, P.mine.radius + 0.5, 0, TAU); c.stroke();
+      c.fillStyle = armed ? (blink ? '#ff4b2b' : '#7a2a20') : '#8a909c'; c.beginPath(); c.arc(m.x, m.y, 2.6, 0, TAU); c.fill();
+    }
+
+    for (const b of g.beams) {
+      const f = b.age / b.life, a = Math.max(0, 1 - f), col = pal[b.owner] ? pal[b.owner].main : '#d9455f';
+      c.lineJoin = 'round'; c.lineCap = 'round';
+      const path = () => { c.beginPath(); b.pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); };
+      c.globalAlpha = 0.28 * a; c.strokeStyle = col; c.lineWidth = 9 * (1 - f * 0.6); path(); c.stroke();
+      c.globalAlpha = 0.9 * a; c.lineWidth = 3.2 * (1 - f * 0.5); path(); c.stroke();
+      c.globalAlpha = a; c.strokeStyle = '#ffffff'; c.lineWidth = 1.2; path(); c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    for (const b of g.bombs) {
+      const own = pal[b.owner], F = P.frag;
+      c.strokeStyle = '#e0662b'; c.lineWidth = 2; c.beginPath(); c.arc(b.x, b.y, 9, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, b.fuse) / F.fuse); c.stroke();
+      c.fillStyle = '#2fa89a'; c.strokeStyle = own ? own.dark : '#222'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.fill(); c.stroke();
+    }
+
+    for (const b of g.bullets) {
+      const own = pal[b.owner];
+      c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU);
+      if (b.kind === 'frag') { c.fillStyle = own ? own.main : '#333'; c.fill(); }
+      else { c.fillStyle = '#14161b'; c.fill(); c.lineWidth = 1.1; c.strokeStyle = own ? own.main : '#777'; c.stroke(); }
+    }
+
+    for (const m of g.missiles) {
+      const own = pal[m.owner];
+      c.save(); c.translate(m.x, m.y); c.rotate(m.a);
+      const fl = 5 + 3 * Math.sin(now * 40);
+      c.fillStyle = 'rgba(224,102,43,.85)'; c.beginPath(); c.moveTo(-5, -2.6); c.lineTo(-5 - fl, 0); c.lineTo(-5, 2.6); c.closePath(); c.fill();
+      c.fillStyle = own ? own.main : '#e0662b'; c.strokeStyle = own ? own.dark : '#222'; c.lineWidth = 1.3;
+      c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -5.5); c.lineTo(-3, 0); c.lineTo(-6, 5.5); c.closePath(); c.fill(); c.stroke();
+      c.restore();
+    }
+
+    // dead tanks fade out where they fell and vanish (no gray corpses left on the field)
+    if (!this.deaths) this.deaths = new Map();
+    if (this.lastRound !== g.roundNo) { this.deaths.clear(); this.lastRound = g.roundNo; }
+    for (const t of g.tanks) {
+      if (t.alive) continue;
+      let t0 = this.deaths.get(t.id);
+      if (t0 == null) { t0 = now; this.deaths.set(t.id, t0); }
+      const f = (now - t0) / 1.15;
+      if (f >= 1) continue;
+      const a = 1 - f, sc = 1 - 0.14 * f;
+      c.save(); c.translate(t.x, t.y); c.rotate(t.a); c.scale(sc, sc);
+      c.globalAlpha = 0.6 * a; drawTank(c, pal[t.id], {});
+      c.globalAlpha = 0.9 * a; c.strokeStyle = '#4a4f5a'; c.lineWidth = 2.4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(-9, -8); c.lineTo(9, 8); c.moveTo(9, -8); c.lineTo(-9, 8); c.stroke();
+      c.restore();
+    }
+    for (const t of g.tanks) {
+      if (!t.alive) continue;
+      const p = pal[t.id];
+      c.save(); c.translate(t.x, t.y);
+      if (t.shield) {
+        const wob = 1 + 0.04 * Math.sin(now * 8);
+        c.globalAlpha = t.shield ? 1 : (Math.floor(now * 14) % 2 ? 0.9 : 0.3);
+        c.fillStyle = 'rgba(59,143,224,.13)'; c.strokeStyle = 'rgba(59,143,224,.95)'; c.lineWidth = 2;
+        c.beginPath(); c.arc(0, 0, 25 * wob, 0, TAU); c.fill(); c.stroke(); c.globalAlpha = 1;
+      }
+      c.rotate(t.a); drawTank(c, p, {});
+      c.restore();
+      if (t.weapon) {
+        const wt = t.weapon.type;
+        if (t.weapon.t != null) {
+          const total = P[wt].duration;
+          c.strokeStyle = PROP[wt].color; c.lineWidth = 2.4; c.globalAlpha = 0.9;
+          c.beginPath(); c.arc(t.x, t.y, 29, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, t.weapon.t) / total); c.stroke(); c.globalAlpha = 1;
+        }
+        drawBadge(c, wt, t.x + 33, t.y - 12, 15, 1);
+      }
+      c.font = '700 10px -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.lineWidth = 3; c.strokeStyle = 'rgba(253,253,251,.92)'; c.strokeText(p.label, t.x, t.y - 20);
+      c.fillStyle = p.name; c.fillText(p.label, t.x, t.y - 20);
+    }
+
+    // effects
+    const fx = v.fx;
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const e = fx[i], f = (now - e.t0) / e.dur;
+      if (f >= 1) { fx.splice(i, 1); continue; }
+      if (f < 0) continue;
+      const a = 1 - f;
+      if (e.type === 'ring') {
+        c.globalAlpha = 0.85 * a; c.strokeStyle = e.color; c.lineWidth = (e.w || 3) * a + 0.8;
+        c.beginPath(); c.arc(e.x, e.y, e.r0 + (e.r1 - e.r0) * (1 - a * a), 0, TAU); c.stroke();
+        if (e.fill) { c.globalAlpha = e.fill * a; c.fillStyle = e.color; c.fill(); }
+      } else if (e.type === 'flash') {
+        c.globalAlpha = a; c.fillStyle = e.color; c.beginPath(); c.arc(e.x, e.y, e.r * (0.6 + 0.6 * f), 0, TAU); c.fill();
+      } else if (e.type === 'spark') {
+        c.globalAlpha = 0.8 * a; c.strokeStyle = '#555b66'; c.lineWidth = 1;
+        for (let k = 0; k < 4; k++) { const ang = k * TAU / 4 + 0.7, r0 = 2 + 5 * f, r1 = 4 + 7 * f; c.beginPath(); c.moveTo(e.x + Math.cos(ang) * r0, e.y + Math.sin(ang) * r0); c.lineTo(e.x + Math.cos(ang) * r1, e.y + Math.sin(ang) * r1); c.stroke(); }
+      } else if (e.type === 'debris') {
+        c.globalAlpha = a; c.strokeStyle = e.color; c.lineWidth = 3; c.lineCap = 'round';
+        for (const p of e.parts) { const d = p.sp * (1 - a * a); c.beginPath(); c.moveTo(e.x + Math.cos(p.a) * d, e.y + Math.sin(p.a) * d); c.lineTo(e.x + Math.cos(p.a) * (d + p.len), e.y + Math.sin(p.a) * (d + p.len)); c.stroke(); }
+      } else if (e.type === 'text') {
+        c.globalAlpha = Math.min(1, a * 1.6); c.font = '800 14px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'; c.textAlign = 'center';
+        c.lineWidth = 3.5; c.strokeStyle = 'rgba(253,253,251,.95)'; c.strokeText(e.text, e.x, e.y - 24 * f);
+        c.fillStyle = e.color; c.fillText(e.text, e.x, e.y - 24 * f);
+      }
+      c.globalAlpha = 1;
+    }
+
+    c.restore();
+
+    // ammo monitor, drawn in the side rail
+    this.drawMonitor(c, g, pal);
+
+    // phase banners (kept on the canvas so a screen recording of the page contains them)
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const cx = RAIL + this.W / 2, cy = this.H / 2, big = '900 64px -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+    if (v.hint) {
+      const w = Math.min(470, this.W - 60);
+      c.fillStyle = 'rgba(253, 253, 251, .94)'; c.strokeStyle = 'rgba(27, 32, 48, .12)'; c.lineWidth = 1;
+      rrect(c, cx - w / 2, cy - 36, w, 72, 12); c.fill(); c.stroke();
+      c.fillStyle = 'rgba(27, 32, 48, .85)'; c.font = '800 16px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      c.fillText(v.hint, cx, cy - 7);
+      c.fillStyle = 'rgba(27, 32, 48, .5)'; c.font = '600 12px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      c.fillText('bot 上场后，这里就是它们的战场', cx, cy + 17);
+    }
+    if (!v.hint && g.phase === 'countdown' && !v.banner) {
+      c.font = big; c.fillStyle = 'rgba(27,32,48,.9)'; c.lineWidth = 8; c.strokeStyle = 'rgba(253,253,251,.9)';
+      c.strokeText('READY', cx, cy); c.fillText('READY', cx, cy);
+    } else if (g.phase === 'fight' && g.time < 0.8) {
+      const f = g.time / 0.8, sc = 1 + 0.25 * (1 - f);
+      c.save(); c.translate(cx, cy); c.scale(sc, sc); c.globalAlpha = 1 - f * f; c.font = big; c.lineWidth = 8; c.strokeStyle = 'rgba(253,253,251,.9)'; c.fillStyle = '#d9432b';
+      c.strokeText('FIGHT!', 0, 0); c.fillText('FIGHT!', 0, 0); c.restore();
+    }
+    if (v.banner) {
+      const b = v.banner;
+      c.fillStyle = 'rgba(253,253,251,.86)'; c.fillRect(RAIL, cy - 62, this.W, 124);
+      c.fillStyle = b.color || INK; c.fillRect(RAIL, cy - 62, this.W, 3); c.fillRect(RAIL, cy + 59, this.W, 3);
+      c.font = '900 50px -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif'; c.fillText(b.title, cx, cy - 12);
+      if (b.sub) { c.font = '600 18px -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif'; c.fillStyle = INK; c.fillText(b.sub, cx, cy + 32); }
+    }
+    if (v.paused) {
+      c.fillStyle = 'rgba(27,32,48,.55)'; c.fillRect(RAIL + this.W - 74, 12, 62, 24);
+      c.font = '700 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'; c.fillStyle = '#fff'; c.fillText('已暂停', RAIL + this.W - 43, 25);
+    }
+    c.globalAlpha = 1;
+  }
+}
+
+Renderer.RAIL = 190;
+root.TankRender = { Renderer, PROP, iconURL, tankIconURL, drawBadge, drawTank };
+})(typeof self !== 'undefined' ? self : this);
+
+/* Tank Arena page controller: season and round flow, lockstep bot loop, scoreboard, bot roster, rules and data panels. */
+(function () {
+'use strict';
+const E = TankEngine, B = TankBots, D = TankDemoBots, SP = TankSpec, R = TankRender;
+const CFG = E.CONFIG;
+const $ = (id) => document.getElementById(id);
+
+// ten clearly distinguishable tank colors; a bot keeps the color of its slot in the roster
+const PALETTE = [
+  { main: '#2e8b3d', dark: '#1d5c28', light: '#8fd19a', ink: '#1d5c28' },
+  { main: '#d9432b', dark: '#9c2a18', light: '#f4a090', ink: '#b0301b' },
+  { main: '#7a45b8', dark: '#4b2a7a', light: '#c3a3e8', ink: '#5a3294' },
+  { main: '#2f5be0', dark: '#1a3a9c', light: '#9fb6f4', ink: '#1f3fb0' },
+  { main: '#c78f14', dark: '#8a6409', light: '#f0d692', ink: '#8a6a22' },
+  { main: '#1f8f96', dark: '#126066', light: '#93d6db', ink: '#116e74' },
+  { main: '#e0662b', dark: '#a0451a', light: '#f4bb9c', ink: '#b35214' },
+  { main: '#c23a8a', dark: '#8a2560', light: '#eeaccf', ink: '#a12a72' },
+  { main: '#5b6abf', dark: '#3a4688', light: '#bcc5ec', ink: '#414f9e' },
+  { main: '#8a5a2b', dark: '#5e3c1c', light: '#d8bb9a', ink: '#6d4720' },
+];
+const MAP_OPTIONS = [['grand', 'GRAND MAP · 12×8'], ['small', 'SMALL MAP · 8×5']];
+const SRC_OPTIONS = [
+  ['custom', 'AI 写的 bot（粘贴代码）'],
+  ['demo:hunter', '占位·追击（演示）'],
+  ['demo:wanderer', '占位·巡游（演示）'],
+  ['demo:sentry', '占位·哨兵（演示）'],
+];
+const CAUSE = { bullet: '子弹', frag: '破片', laser: '激光', homing: '追踪弹', mine: '地雷' };
+const STORE_KEY = 'tank-arena-v2';
+const MAX_BOTS = 10;
+const FONT = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+
+function el(tag, props) {
+  const e = document.createElement(tag);
+  if (props) for (const k in props) {
+    const v = props[k];
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (let i = 2; i < arguments.length; i++) {
+    const kids = [].concat(arguments[i]);
+    for (const c of kids) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+const store = {
+  load() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { return null; } },
+  save(o) { try { localStorage.setItem(STORE_KEY, JSON.stringify(o)); } catch (e) { /* storage may be blocked */ } },
+};
+const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const f1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+const f2 = (x) => (Math.round(x * 100) / 100).toFixed(2);
+const newStat = () => ({ calls: 0, msSum: 0, msMax: 0, over: 0, miss: 0, errors: 0, empty: 0, rounds: 0, lastErr: '', loadFail: '', logs: [] });
+const newBot = (id, name, src, code, active) => ({ id, name, src: src || 'custom', code: code || '', active: active !== false, check: null, note: '', noteLevel: '' });
+
+const S = {
+  bots: [], nextId: 1,
+  season: 1, seedInput: '', baseSeed: 1, speed: 1, auto: true, tab: 'log', mapKey: 'grand',
+  game: null, emptyGame: null, act: [], pal: [], botToGame: {}, preview: false,
+  pool: null, hosts: [], mode: 'idle', runToken: 0, busy: false, acc: 0, lastTs: 0, lastHud: 0,
+  fx: [], banner: null, hint: '', history: [], botStats: {}, roundKills: [],
+  fast: null, nextTimer: null, noWorker: false, cells: [], cards: {}, renderer: null, reduce: false,
+};
+
+function mapDef() { return E.MAPS[S.mapKey] || E.GRAND_MAP; }
+
+// ---------------------------------------------------------------- persistence
+function persist() {
+  store.save({
+    v: 2,
+    bots: S.bots.map((b) => ({ id: b.id, name: b.name, src: b.src, code: b.code, active: b.active })),
+    season: S.season, speed: S.speed === 'max' ? 1 : S.speed, auto: S.auto, tab: S.tab, seed: S.seedInput, map: S.mapKey,
+  });
+}
+function restore() {
+  const o = store.load();
+  if (!o || o.v !== 2) return;
+  if (Array.isArray(o.bots)) {
+    const okSrc = SRC_OPTIONS.map((x) => x[0]);
+    o.bots.slice(0, MAX_BOTS).forEach((b) => {
+      if (!b) return;
+      const nb = newBot(S.nextId++, String(b.name || 'Bot ' + S.nextId).slice(0, 14), okSrc.indexOf(b.src) >= 0 ? b.src : 'custom', typeof b.code === 'string' ? b.code.slice(0, 300000) : '', b.active !== false);
+      S.bots.push(nb);
+    });
+  }
+  if (+o.season >= 1) S.season = Math.min(999, Math.floor(+o.season));
+  if (typeof o.auto === 'boolean') S.auto = o.auto;
+  if (['log', 'bots', 'rules', 'spec', 'data'].indexOf(o.tab) >= 0) S.tab = o.tab;
+  if (E.MAPS[o.map]) S.mapKey = o.map;
+  if (typeof o.seed === 'string') S.seedInput = o.seed.replace(/[^0-9]/g, '').slice(0, 10);
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
+}
+
+// ---------------------------------------------------------------- archive (name+code roster as a file)
+function exportArchive() {
+  const data = { v: 2, app: 'tank-arena', exported: new Date().toISOString(), bots: S.bots.map((b) => ({ name: b.name, src: b.src, code: b.code, active: b.active })) };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: 'tank-arena-bots-' + new Date().toISOString().slice(0, 10) + '.json' });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast('档案已导出（' + S.bots.length + ' 个 bot）');
+}
+async function importArchive(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (e) { toast('不是有效的 JSON 档案'); return; }
+  const list = Array.isArray(data) ? data : (data && Array.isArray(data.bots) ? data.bots : null);
+  if (!list) { toast('档案里没有 bot 列表'); return; }
+  if (!confirm('导入会替换当前名单（导入 ' + Math.min(list.length, MAX_BOTS) + ' 个 bot），继续？')) return;
+  S.bots = [];
+  const okSrc = SRC_OPTIONS.map((x) => x[0]);
+  list.slice(0, MAX_BOTS).forEach((b, i) => {
+    if (!b) return;
+    S.bots.push(newBot(S.nextId++, String(b.name || 'Bot ' + (i + 1)).slice(0, 14), okSrc.indexOf(b.src) >= 0 ? b.src : 'custom', typeof b.code === 'string' ? b.code.slice(0, 300000) : '', b.active !== false));
+  });
+  persist(); buildBots(); changed();
+  toast('已导入 ' + S.bots.length + ' 个 bot');
+}
+
+function addBot() {
+  if (S.bots.length >= MAX_BOTS) { toast('最多 ' + MAX_BOTS + ' 个 bot'); return; }
+  const b = newBot(S.nextId++, 'Bot ' + (S.bots.length + 1), 'custom', '', true);
+  S.bots.push(b);
+  persist(); buildBots(); changed();
+  const c = S.cards[b.id];
+  if (c) { c.name.focus(); c.name.select(); }
+}
+
+function loadDemoRoster() {
+  const defs = [['追击·演示', 'demo:hunter'], ['巡游·演示', 'demo:wanderer'], ['哨兵·演示', 'demo:sentry']];
+  let added = 0;
+  for (const d of defs) {
+    if (S.bots.length >= MAX_BOTS) break;
+    S.bots.push(newBot(S.nextId++, d[0], d[1], '', true));
+    added++;
+  }
+  persist(); buildBots(); changed();
+  toast(added ? '已加入 ' + added + ' 个演示 bot' : '名单已满');
+}
+
+// ---------------------------------------------------------------- season and round flow
+function demoOf(src) { return D.find((d) => 'demo:' + d.key === src); }
+
+function resolveBot(b) {
+  if (!b.active) return { skip: '未上场', level: '' };
+  if (b.src.indexOf('demo:') === 0) { const d = demoOf(b.src); return d ? { code: d.code, kind: 'demo' } : { skip: '未知的占位 bot', level: 'bad' }; }
+  if (!b.code.trim()) return { skip: '未粘贴代码，不参战', level: 'warn' };
+  const l = B.lintBot(b.code);
+  if (!l.ok) return { skip: '代码有问题，不参战：' + l.errors[0], level: 'bad' };
+  return { code: l.code, kind: 'custom' };
+}
+
+function seedFor(n) { return (S.baseSeed + Math.imul(n, 0x9E3779B1)) >>> 0; }
+
+function buildSeason() {
+  const act = [];
+  S.bots.forEach((b, i) => {
+    const r = resolveBot(b);
+    b.note = r.skip || ''; b.noteLevel = r.level || '';
+    if (!r.skip) act.push({ bot: b, index: i, name: b.name, code: r.code, kind: r.kind });
+  });
+  S.act = act;
+  S.botToGame = {};
+  act.forEach((a, gi) => { S.botToGame[a.bot.id] = gi; });
+  S.pal = act.map((a) => { const d = PALETTE[a.index % PALETTE.length]; return { main: d.main, dark: d.dark, light: d.light, name: d.ink, label: a.name }; });
+  S.history = []; S.botStats = {};
+  S.bots.forEach((b) => { S.botStats[b.id] = newStat(); });
+  S.banner = null; S.fx = []; S.roundKills = act.map(() => 0);
+  S.baseSeed = S.seedInput ? (parseInt(S.seedInput, 10) >>> 0) : ((Math.random() * 4294967296) >>> 0);
+  S.dirty = false;
+  const md = mapDef();
+  $('stage').style.aspectRatio = (md.cols * CFG.cell + R.Renderer.RAIL) + ' / ' + (md.rows * CFG.cell);
+  S.emptyGame = new E.Game({ slots: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }], map: md });
+  buildRules(md); buildSpecPanel(md);
+  buildScoreboard();
+  if (act.length < 2) { S.game = null; S.preview = false; return false; }
+  S.game = new E.Game({ slots: act.map((a, gi) => ({ id: gi, name: a.name })), map: md });
+  S.game.beginRound(seedFor(1));
+  S.preview = true;
+  return true;
+}
+
+function disposePool() {
+  clearTimeout(S.nextTimer); S.nextTimer = null;
+  if (S.pool) { S.pool.dispose(); S.pool = null; }
+  for (const h of S.hosts) if (h) h.kill();
+  S.hosts = [];
+}
+function stopAll() { S.runToken++; S.busy = false; disposePool(); }
+
+async function beginRound(token) {
+  disposePool();
+  if ((S.dirty || !S.game) && !buildSeason()) { toast('至少需要 2 个上场的可用 bot'); S.mode = 'idle'; syncControls(); renderAll(); return false; }
+  if (S.preview) S.preview = false; // buildSeason already began this round so the arena could show the starting positions
+  else S.game.beginRound(seedFor(S.game.roundNo + 1));
+  const g = S.game;
+  S.fx = []; S.banner = null; S.roundKills = S.act.map(() => 0);
+  $('log').textContent = '';
+  const hosts = S.act.map((a, gi) => new B.BotHost({ name: a.name, code: a.code, seed: (g.seed ^ Math.imul(gi + 1, 0x85EBCA6B)) >>> 0, maxMisses: CFG.budget.maxMisses }));
+  S.hosts = hosts;
+  const results = await Promise.all(hosts.map((h, gi) => h.start(g.info(gi), CFG.budget.initMs)));
+  if (token !== S.runToken) { hosts.forEach((h) => h.kill()); return false; }
+  results.forEach((r, gi) => {
+    const st = S.botStats[S.act[gi].bot.id];
+    st.loadFail = r.ok ? '' : (r.err || '加载失败');
+    if (!r.ok) { logLine(null, who(gi), ' 的 bot 没能启动：' + st.loadFail); if (S.act[gi].kind === 'custom') st.lastErr = st.loadFail; }
+  });
+  S.pool = new B.BotPool(hosts, CFG.budget);
+  updateAllCards(); syncControls();
+  return true;
+}
+
+async function tickOnce(g, token) {
+  const obs = g.tanks.map((t, i) => (t.alive ? g.observe(i) : null));
+  const acts = await S.pool.decide(g.tick, obs);
+  if (token !== S.runToken) return false;
+  g.step(acts);
+  handleEvents(g);
+  return true;
+}
+
+async function pump(token) {
+  const g = S.game, step = 1 / CFG.tickRate, t0 = performance.now();
+  let n = 0;
+  while (token === S.runToken && S.mode === 'running' && S.pool && !g.roundOver) {
+    if (S.speed === 'max') { if (performance.now() - t0 > 10) break; }
+    else if (S.acc < step || n >= 10) break;
+    if (!(await tickOnce(g, token))) return;
+    if (S.speed !== 'max') S.acc -= step;
+    n++;
+  }
+  if (token === S.runToken && g.roundOver && S.pool) await onRoundOver(token);
+}
+
+function aggregate(st, h) {
+  const a = h.stats;
+  st.calls += a.calls; st.msSum += a.msSum; st.msMax = Math.max(st.msMax, a.msMax); st.over += a.over; st.miss += a.miss; st.errors += a.errors; st.empty += a.empty; st.rounds++;
+  if (h.errs.length) st.lastErr = h.errs[h.errs.length - 1];
+  if (h.logs.length) st.logs = h.logs.slice(-8);
+}
+
+async function onRoundOver(token) {
+  const g = S.game, res = g.result;
+  S.pool = null;
+  S.hosts.forEach((h, gi) => aggregate(S.botStats[S.act[gi].bot.id], h));
+  for (const h of S.hosts) h.kill();
+  S.hosts = [];
+  const winner = res.winner == null ? null : S.act[res.winner];
+  S.history.push({
+    n: res.round, winner: winner ? winner.name : null,
+    color: winner ? PALETTE[winner.index % PALETTE.length].main : null,
+    reason: res.reason, time: g.time, seed: g.seed,
+    kills: S.roundKills.slice(), names: S.act.map((a) => a.name),
+  });
+  const why = res.reason === 'last' ? '' : res.reason === 'timeout' ? '时间到，没有胜者' : '同归于尽，平局';
+  if (winner) S.banner = { title: winner.name + ' 获胜', sub: '+' + CFG.points.win + ' 分 · 用时 ' + Math.round(g.time) + ' 秒', color: PALETTE[winner.index % PALETTE.length].main };
+  else S.banner = { title: res.reason === 'timeout' ? 'TIME UP' : 'DRAW', sub: why, color: '#1b2030' };
+  logLine(g.time, res.winner != null ? [who(res.winner), ' 获胜'] : why);
+  renderRounds(); renderData(); hud(true); updateAllCards();
+  if (S.fast) {
+    S.fast.done++;
+    updateFast();
+    if (S.fast.done >= S.fast.total || S.fast.stopping) { finishFast(); return; }
+    S.banner = null;
+    await beginRound(token);
+    return;
+  }
+  if (S.auto) {
+    S.nextTimer = setTimeout(() => { S.nextTimer = null; if (token === S.runToken && S.mode === 'running') beginRound(token).catch(onErr); }, 2300);
+  } else { S.mode = 'idle'; syncControls(); }
+}
+
+// ---------------------------------------------------------------- events -> log and effects
+function who(gi) { const p = S.pal[gi]; return el('span', { class: 'who', style: 'color:' + (p ? p.name : 'inherit'), text: p ? p.label : '?' }); }
+function logLine(time, ...parts) {
+  const ul = $('log');
+  const li = el('li', null, el('time', { text: time == null ? '' : mmss(time) }), el('span', null, parts.flat()));
+  ul.prepend(li);
+  while (ul.children.length > 70) ul.lastChild.remove();
+}
+function pushFx(e) { if (S.fx.length < 160) S.fx.push(e); }
+const clock = () => performance.now() / 1000;
+function fxRing(x, y, r0, r1, color, dur, w, fill) { pushFx({ type: 'ring', x, y, r0, r1, color, t0: clock(), dur, w, fill }); }
+function fxText(x, y, text, color) { pushFx({ type: 'text', x, y: y - 14, text, color, t0: clock(), dur: 1.0 }); }
+
+function handleEvents(g) {
+  const lite = S.reduce || S.speed === 'max' || S.speed === 4;
+  for (const e of g.events) {
+    if (e.type === 'fight') logLine(0, '开战');
+    else if (e.type === 'fire') {
+      const t = g.tanks[e.id];
+      if (!lite && t && e.kind !== 'laser') pushFx({ type: 'flash', x: t.x + Math.cos(t.a) * 25, y: t.y + Math.sin(t.a) * 25, r: 5, color: '#f2c14e', t0: clock(), dur: 0.08 });
+    } else if (e.type === 'bounce') {
+      if (!lite && S.fx.length < 90) pushFx({ type: 'spark', x: e.x, y: e.y, t0: clock(), dur: 0.16 });
+    } else if (e.type === 'kill') {
+      const col = S.pal[e.victim].main;
+      const parts = []; for (let k = 0; k < 9; k++) parts.push({ a: Math.random() * 6.283, sp: 8 + Math.random() * 22, len: 4 + Math.random() * 8 });
+      pushFx({ type: 'debris', x: e.x, y: e.y, parts, color: col, t0: clock(), dur: 0.8 });
+      fxRing(e.x, e.y, 10, 40, col, 0.5, 4);
+      if (e.suicide) logLine(g.time, who(e.victim), ' 被自己的' + (CAUSE[e.cause] || e.cause) + '击毁');
+      else { logLine(g.time, who(e.killer), ' 击毁 ', who(e.victim), '（' + (CAUSE[e.cause] || e.cause) + '）'); S.roundKills[e.killer]++; }
+    } else if (e.type === 'shield-break') {
+      fxRing(e.x, e.y, 20, 42, '#3b8fe0', 0.35, 4); logLine(g.time, who(e.id), ' 的护盾挡住一击');
+    } else if (e.type === 'pickup') {
+      fxRing(e.x, e.y, 6, 26, R.PROP[e.item].color, 0.4, 3); fxText(e.x, e.y, R.PROP[e.item].name, R.PROP[e.item].color);
+      logLine(g.time, who(e.id), ' 拾取 ' + R.PROP[e.item].name);
+    } else if (e.type === 'item-spawn') {
+      fxRing(e.x, e.y, 4, 30, R.PROP[e.item].color, 0.5, 3); logLine(g.time, '出现道具：' + R.PROP[e.item].name);
+    } else if (e.type === 'explosion') {
+      if (e.kind === 'mine') fxRing(e.x, e.y, 6, e.radius || 56, '#d9455f', 0.5, 5, 0.18);
+      else if (e.kind === 'frag') fxRing(e.x, e.y, 4, 30, '#2fa89a', 0.35, 3);
+      else fxRing(e.x, e.y, 3, 22, '#e0662b', 0.3, 3);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- scoreboard
+function buildScoreboard() {
+  const root = $('score'); root.textContent = '';
+  root.style.setProperty('--n', String(Math.max(S.act.length, 1)));
+  root.classList.toggle('many', S.act.length >= 7);
+  S.cells = S.act.map((a, gi) => {
+    const d = PALETTE[a.index % PALETTE.length];
+    const pt = el('span', { class: 'pt', text: '0' });
+    const ti = el('img', { class: 'ti', src: R.tankIconURL(d, 44), alt: '' });
+    const nm = el('div', { class: 'nm', text: a.name });
+    const pips = el('span', { class: 'pips' }, Array.from({ length: CFG.ammo.max }, () => el('i')));
+    const pi = el('img', { class: 'pi', alt: '', hidden: true });
+    const sh = el('i', { class: 'sh', hidden: true });
+    const root2 = el('div', { class: 'pl', style: '--c:' + d.main + ';--cd:' + d.ink }, el('div', { class: 'top2' }, pt, ti), nm, el('div', { class: 'st' }, pips, pi, sh));
+    root.append(root2);
+    return { root: root2, pt, nm, pips: pips.children, pi, sh };
+  });
+}
+
+function hud() {
+  const g = S.game;
+  S.act.forEach((a, gi) => {
+    const c = S.cells[gi];
+    if (!c) return;
+    if (c.nm.textContent !== a.name) c.nm.textContent = a.name;
+    if (!g) { c.root.className = 'pl off'; c.pt.textContent = '–'; for (const p of c.pips) p.className = ''; c.pi.hidden = true; c.sh.hidden = true; return; }
+    const t = g.tanks[gi], tot = g.totals[gi];
+    c.root.className = 'pl' + (t && !t.alive ? ' out' : '');
+    c.pt.textContent = String(tot.points);
+    for (let k = 0; k < c.pips.length; k++) c.pips[k].className = t && t.alive && k < t.ammo ? 'on' : '';
+    const wt = t && t.alive && t.weapon ? t.weapon.type : null;
+    if (wt) { const u = R.iconURL(wt, 28); if (c.pi.getAttribute('src') !== u) c.pi.src = u; c.pi.title = R.PROP[wt].name; }
+    c.pi.hidden = !wt;
+    c.sh.hidden = !(t && t.alive && t.shield);
+  });
+  const limit = g ? g.cfg.round.timeLimit : CFG.round.timeLimit;
+  const left = g ? (g.phase === 'countdown' ? limit : limit - g.time) : limit;
+  $('fRound').textContent = g ? 'ROUND ' + g.roundNo + ' · ' + mmss(left) : 'ROUND –';
+  $('fMeta').textContent = 'SEASON ' + S.season + ' · ' + mapDef().name;
+}
+
+// ---------------------------------------------------------------- history, data
+function renderRounds() {
+  const ul = $('rounds'); ul.textContent = '';
+  if (!S.history.length) { ul.append(el('li', { class: 'muted', text: '还没有打完的局。' })); return; }
+  for (const h of S.history.slice().reverse()) {
+    const kills = (h.kills || []).map((k, gi) => (k ? (h.names[gi] || '?') + ' ' + k : '')).filter(Boolean).join('，');
+    ul.append(el('li', null,
+      el('b', { class: 'mono', text: '第 ' + h.n + ' 局' }),
+      h.winner ? el('span', { class: 'chip', style: '--c:' + h.color, text: h.winner + ' 获胜' }) : el('span', { class: 'chip neutral', text: h.reason === 'timeout' ? '时间到' : '平局' }),
+      el('span', { class: 'muted', text: Math.round(h.time) + ' 秒' + (kills ? ' · 击杀 ' + kills : '') + ' · 种子 ' + h.seed })));
+  }
+}
+
+function table(head, rows, numFrom) {
+  const t = el('table', null, el('thead', null, el('tr', null, head.map((h, i) => el('th', { class: i >= numFrom ? 'n' : '', text: h })))),
+    el('tbody', null, rows.map((r) => el('tr', null, r.map((c, i) => el('td', { class: i >= numFrom ? 'n' : '' }, c))))));
+  return t;
+}
+
+function renderData() {
+  const g = S.game, tot = $('tTotals'), perf = $('tPerf');
+  tot.textContent = ''; perf.textContent = '';
+  if (!g) { tot.append(el('p', { class: 'muted', style: 'padding:10px', text: '至少需要 2 个上场的可用 bot。' })); return; }
+  const rows = S.act.map((a, gi) => {
+    const t = g.totals[gi], d = PALETTE[a.index % PALETTE.length];
+    return [el('span', { class: 'pname', style: 'color:' + d.ink, text: a.name }), String(t.points), String(t.kills), String(t.deaths), String(t.suicides), String(t.wins), String(t.shots)];
+  });
+  tot.append(table(['坦克', '得分', '击杀', '死亡', '自爆', '胜场', '开火'], rows, 1));
+  const prow = S.act.map((a) => {
+    const st = S.botStats[a.bot.id], d = PALETTE[a.index % PALETTE.length];
+    const avg = st.calls ? st.msSum / st.calls : 0;
+    return [el('span', { class: 'pname', style: 'color:' + d.ink, text: a.name }), a.kind === 'demo' ? '占位' : 'AI', String(st.calls), f2(avg) + ' ms', f2(st.msMax) + ' ms',
+      el('span', { class: st.over ? 'v-warn' : '', text: String(st.over) }), el('span', { class: st.miss ? 'v-bad' : '', text: String(st.miss) }), el('span', { class: st.errors ? 'v-bad' : '', text: String(st.errors) })];
+  });
+  perf.append(table(['坦克', '来源', '帧数', '平均', '最大', '超时', '无响应', '报错'], prow, 2));
+}
+
+// ---------------------------------------------------------------- bot roster
+function buildBots() {
+  const root = $('bots'); root.textContent = '';
+  S.cards = {};
+  const actN = S.bots.filter((b) => b.active).length;
+  $('rosterInfo').textContent = '名单 ' + S.bots.length + ' / ' + MAX_BOTS + ' · 上场 ' + actN + (actN < 2 ? '（至少要 2 个上场的可用 bot 才能开赛）' : '');
+  if (!S.bots.length) {
+    root.append(el('div', { class: 'empty' },
+      el('p', null, '名单还是空的。每个 bot 由「名字 + 一段代码」组成：点上面的「添加 bot」，把 AI 回复的代码粘进来就行。'),
+      el('p', { class: 'muted' }, '想先看看页面效果，可以点「载入演示阵容」加入三个占位 bot。')));
+    updateAllCards();
+    return;
+  }
+  S.bots.forEach((b, i) => root.append(buildCard(b, i)));
+}
+
+function buildCard(b, i) {
+  const d = PALETTE[i % PALETTE.length];
+  const name = el('input', { type: 'text', class: 'bn', maxlength: 14, value: b.name, 'aria-label': b.name + ' 的名字' });
+  const sel = el('select', { 'aria-label': b.name + ' 的来源' }, SRC_OPTIONS.map((o) => el('option', { value: o[0], text: o[1] })));
+  sel.value = b.src;
+  const act = el('input', { type: 'checkbox', 'aria-label': '这一季上场' });
+  act.checked = b.active;
+  const del = el('button', { class: 'btn small ghost', text: '删除', title: '删除这个 bot（代码一起删除）' });
+  const pill = el('span', { class: 'pill' });
+  const ta = el('textarea', { class: 'code', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: '把 AI 回复的代码粘贴到这里。带 ``` 的代码块也可以。', 'aria-label': b.name + ' 的 bot 代码' });
+  ta.value = b.code;
+  const file = el('input', { type: 'file', accept: '.js,.txt,.md,text/javascript,text/plain,text/markdown', 'aria-label': '选择代码文件' });
+  const save = el('button', { class: 'btn primary small', text: '保存并检查' });
+  const clear = el('button', { class: 'btn small', text: '清空' });
+  const res = el('ul', { class: 'res' });
+  const custom = el('div', { class: 'sect' }, ta, el('div', { class: 'bar' }, el('label', { class: 'btn small file' }, '选择文件', file), save, clear), res);
+  const demoPre = el('pre', { class: 'src' });
+  const demo = el('div', { class: 'sect' }, el('p', { class: 'muted', text: '占位 bot，只用来让页面能演示。它不是 AI 写的，也不在给 AI 的说明里。' }), el('details', null, el('summary', { text: '查看占位代码' }), demoPre));
+  const live = el('div', { class: 'live' });
+  const dbg = el('details', { hidden: true }, el('summary', { text: '调试输出与报错' }), el('pre', { class: 'src' }));
+  const card = el('article', { class: 'bot', style: '--c:' + d.main + ';--cd:' + d.ink },
+    el('div', { class: 'hd' }, el('img', { src: R.tankIconURL(d, 52), alt: '' }), name, sel, el('label', { class: 'chk' }, act, '上场'), el('span', { class: 'sp' }), pill, del), custom, demo, live, dbg);
+  $('bots').append(card);
+
+  name.addEventListener('change', () => { b.name = name.value.trim().slice(0, 14) || ('Bot ' + (i + 1)); name.value = b.name; persist(); changed(); });
+  sel.addEventListener('change', () => { b.src = sel.value; b.check = null; persist(); updateCard(b); changed(); });
+  act.addEventListener('change', () => { b.active = act.checked; persist(); buildBots(); changed(); });
+  del.addEventListener('click', () => {
+    if (!confirm('删除「' + b.name + '」？它的代码会一起删除。')) return;
+    S.bots = S.bots.filter((x) => x.id !== b.id);
+    persist(); buildBots(); changed();
+  });
+  let draft = null;
+  ta.addEventListener('input', () => { b.code = ta.value; b.check = null; updateCard(b); clearTimeout(draft); draft = setTimeout(persist, 600); });
+  save.addEventListener('click', () => { b.code = ta.value; checkBot(b); });
+  clear.addEventListener('click', () => { ta.value = ''; b.code = ''; b.check = null; persist(); updateCard(b); changed(); });
+  file.addEventListener('change', async () => {
+    const f = file.files && file.files[0]; if (!f) return;
+    try { const txt = await f.text(); ta.value = txt.slice(0, 300000); b.code = ta.value; await checkBot(b); } catch (e) { toast('读取文件失败'); }
+    file.value = '';
+  });
+  S.cards[b.id] = { card, name, sel, pill, ta, custom, demo, demoPre, res, live, dbg };
+  updateCard(b);
+  return card;
+}
+
+async function checkBot(b) {
+  b.check = { busy: true }; updateCard(b);
+  try {
+    const lint = B.lintBot(b.code);
+    b.check = lint.ok ? await B.validateBot(b.code, b.name, E) : { ok: false, errors: lint.errors, warnings: lint.warnings };
+  } catch (e) { b.check = { ok: false, errors: ['检查时出错：' + (e && e.message || e)] }; }
+  persist(); updateCard(b); changed();
+  if (b.check.ok) toast(b.name + ' 的代码通过检查'); else toast(b.name + ' 的代码没有通过检查');
+}
+
+function updateCard(b) {
+  const c = S.cards[b.id];
+  if (!c) return;
+  c.sel.value = b.src;
+  const isCustom = b.src === 'custom', isDemo = b.src.indexOf('demo:') === 0;
+  c.custom.hidden = !isCustom; c.demo.hidden = !isDemo;
+  if (isDemo) { const d = demoOf(b.src); c.demoPre.textContent = d ? d.code : ''; }
+  let txt = '', st = '';
+  if (isDemo) txt = '占位 bot';
+  else if (!b.code.trim()) { txt = '未粘贴代码'; st = 'warn'; }
+  else if (b.check && b.check.busy) txt = '检查中…';
+  else if (!b.check) { txt = '代码还没有检查'; st = 'warn'; }
+  else if (b.check.ok) { txt = '已通过检查'; st = 'ok'; }
+  else { txt = '没有通过'; st = 'bad'; }
+  if (!b.active) { txt = '未上场 · ' + txt; st = st || 'warn'; }
+  c.pill.textContent = txt; c.pill.dataset.s = st;
+  c.res.textContent = '';
+  const k = b.check;
+  if (isCustom && k && !k.busy) {
+    if (k.ok) {
+      c.res.append(el('li', { class: 'g', text: '通过：静态检查和沙盒试跑' }));
+      c.res.append(el('li', { text: '决策耗时 平均 ' + f2(k.avgMs) + ' ms，最大 ' + f2(k.maxMs) + ' ms（上限 ' + CFG.budget.decideMs + ' ms）· 代码 ' + f1(k.bytes / 1024) + ' KB' }));
+      c.res.append(el('li', { text: '试跑 ' + f1(330 / 60) + ' 秒：移动 ' + Math.round(k.moved) + ' px，开火 ' + k.fired + ' 次' }));
+      if (k.over > 0) c.res.append(el('li', { class: 'y', text: '有 ' + k.over + ' 帧超过 ' + CFG.budget.decideMs + ' ms，比赛时这些帧的输出会被丢弃。' }));
+      if (k.moved < 2 && k.fired === 0) c.res.append(el('li', { class: 'y', text: '试跑中既没有移动也没有开火。请确认 decide 返回了 { move, turn, fire, useProp }。' }));
+      if (k.warnings && k.warnings.length) for (const w of k.warnings) c.res.append(el('li', { class: 'y', text: '提醒：' + w }));
+    } else for (const e of k.errors) c.res.append(el('li', { class: 'r', text: e }));
+  }
+  updateLive(b);
+}
+
+function updateLive(b) {
+  const c = S.cards[b.id]; if (!c) return;
+  const st = S.botStats[b.id];
+  if (!st || (!st.calls && !st.loadFail && !st.lastErr)) { c.live.textContent = b.note && b.noteLevel === 'bad' && b.active ? b.note : ''; c.dbg.hidden = true; return; }
+  const avg = st.calls ? st.msSum / st.calls : 0;
+  c.live.textContent = '本赛季 ' + st.rounds + ' 局 · ' + st.calls + ' 帧 · 平均 ' + f2(avg) + ' ms · 最大 ' + f2(st.msMax) + ' ms · 超时 ' + st.over + ' · 无响应 ' + st.miss + ' · 报错 ' + st.errors;
+  const lines = [];
+  if (st.loadFail) lines.push('启动失败：' + st.loadFail);
+  if (st.lastErr && st.lastErr !== st.loadFail) lines.push('最近一次报错：' + st.lastErr);
+  if (st.logs.length) { lines.push('console 输出（最近）：'); st.logs.forEach((l) => lines.push('  ' + l)); }
+  c.dbg.hidden = !lines.length;
+  c.dbg.lastChild.textContent = lines.join('\n');
+}
+function updateAllCards() { S.bots.forEach((b) => updateCard(b)); }
+
+// ---------------------------------------------------------------- rules and spec panels
+function buildRules(md) {
+  const c = CFG, P = c.props, m = new E.Game({ slots: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }], map: md }).map;
+  const row = (k, v) => '<dt>' + k + '</dt><dd>' + v + '</dd>';
+  const review = [
+    ['shield', '没有时间限制。挡下一次命中（含自己的流弹）后消失', '不会', '没有无敌时间：挡一次就是一次，同一次三连发或破片爆炸的第二颗弹丸照样致命。'],
+    ['rapid', P.rapid.duration + ' 秒内每 ' + P.rapid.cooldown + ' 秒一发，不耗弹药', '会，概率变大', '发得太密，反弹回来的子弹更容易打到自己。保留这个风险，让 bot 自己权衡。用“场上自己的子弹最多 ' + c.ammo.maxLiveBullets + ' 颗”和“发射后 ' + c.bullet.ownerGrace + ' 秒不伤发射者”控制。'],
+    ['triple', P.triple.duration + ' 秒内一次 3 发（±' + P.triple.spread + ' 弧度），耗 1 发弹药', '会', '同上，三颗弹的反弹也可能回头。保留。'],
+    ['laser', '瞬发，最多反射 ' + P.laser.bounces + ' 次，经过的所有敌人都中', '不会', '反射 ' + P.laser.bounces + ' 次几乎一定会扫回自己，所以光束只对其他坦克判定。'],
+    ['homing', '由发射者的 bot 用 steer 操控转向（最大 ' + P.homing.turnRate + ' rad/s），速度 ' + P.homing.speed + '，存活 ' + P.homing.life + ' 秒', '不会', '怎么追由 bot 自己写，能看出操控能力的差别。会被别人的子弹击落；碰墙沿墙滑行，不会卡死在墙里。'],
+    ['frag', P.frag.fuse + ' 秒后（或碰到敌人）炸成 ' + P.frag.pieces + ' 块碎片', '会（碎片）', '手雷本体无伤害。碎片速度 ' + P.frag.pieceSpeed + '、寿命 ' + P.frag.pieceLife + ' 秒，缩短回弹距离；爆炸后 ' + P.frag.pieceGrace + ' 秒内不伤发射者。反弹回来的碎片仍可能误伤，保留。'],
+    ['mine', '放在车尾，' + P.mine.arm + ' 秒后就绪，距离 ' + P.mine.trigger + ' px 触发，爆炸半径 ' + P.mine.blast + ' px，存活 ' + P.mine.life + ' 秒', '会（有意保留）', '放置者离开 ' + (P.mine.trigger + P.mine.ownerMargin) + ' px 之前安全，离开后任何人包括自己都会触发。爆炸被墙挡住，不会穿墙伤人。'],
+  ];
+  const rv = review.map((r) => '<tr><td><img alt="" src="' + R.iconURL(r[0], 44) + '"></td><td class="pname">' + R.PROP[r[0]].name + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td></tr>').join('');
+  $('p-rules').innerHTML =
+    '<div class="sect"><h2>通用规则</h2><dl class="kv">' +
+    row('地图', m.name + ' · ' + m.cols + '×' + m.rows + ' 格 · ' + m.width + '×' + m.height + ' px · 四周边界墙加固定内墙，180° 旋转对称，墙厚 ' + m.thickness + ' px · 回合上限 ' + (m.timeLimit || c.round.timeLimit) + ' 秒') +
+    row('坦克', c.tank.length + '×' + c.tank.width + ' px 矩形（含炮管）· 前进 ' + c.tank.speed + ' / 后退 ' + c.tank.reverseSpeed + ' px/s · 转速 ' + c.tank.turnRate + ' rad/s · 每局 1 条命') +
+    row('碰撞', '车身完全画在碰撞矩形内，坦克与墙、坦克与坦克都是实体，不会穿模，也不会出界') +
+    row('子弹', '速度 ' + c.bullet.speed + ' px/s · 存活 ' + c.bullet.life + ' 秒 · 碰墙镜面反射 · 一击致命 · 发射后 ' + c.bullet.ownerGrace + ' 秒内不伤发射者') +
+    row('弹药', '最多 ' + c.ammo.max + ' 发 · 每 ' + c.ammo.regen + ' 秒恢复 1 发 · 开火间隔 ' + c.ammo.cooldown + ' 秒 · 自己场上最多 ' + c.ammo.maxLiveBullets + ' 颗子弹') +
+    row('回合', '倒计时 ' + c.round.countdown + ' 秒，战斗上限 ' + (m.timeLimit || c.round.timeLimit) + ' 秒，剩下 1 辆或 0 辆后再过 ' + c.round.endDelay + ' 秒结算') +
+    row('得分', '只有局末唯一存活 +' + c.points.win + ' · 击杀和自杀都不计分 · 赛季总分为各局累计') +
+    row('道具刷新', '第 ' + c.items.firstAt + ' 秒出现第一个，之后每 ' + c.items.gapMin + '–' + c.items.gapMax + ' 秒一个，场上最多 ' + c.items.maxOnField + ' 个，' + c.items.life + ' 秒不捡消失，七种等概率') +
+    '</dl></div>' +
+    '<div class="sect"><h2>七种道具与误伤审核</h2><div class="tbl"><table><thead><tr><th></th><th>道具</th><th>效果</th><th>伤自己？</th><th>审核结论</th></tr></thead><tbody>' + rv + '</tbody></table></div></div>' +
+    '<div class="sect"><h2>平台怎么保证公平</h2><ul class="plain">' +
+    '<li>所有规则由引擎执行。bot 只能提交 move、turn、fire、useProp、steer 五个值，值超出范围会被截断，弹药为 0 或没有道具时开火和用道具无效。</li>' +
+    '<li>bot 只能看到画面上人人都看得到的信息，看不到别人的代码，也看不到还没刷新的道具。</li>' +
+    '<li>每个 bot 单独跑在隔离的沙盒线程里，没有网络、定时器、存储和线程通信，彼此无法通信。这些能力在运行时被移除，用到会当场失效。</li>' +
+    '<li>静态检查只拦最必要的几样：空代码、超过 200KB、没有 decide。除此之外不限制写法——算法、结构、风格完全由写 bot 的 AI 自己决定。</li>' +
+    '<li>每帧决策不能超过 ' + c.budget.decideMs + ' ms，超时的那一帧输出作废；连续 ' + c.budget.maxMisses + ' 帧没有响应就停用。</li>' +
+    '<li>每局重新创建沙盒，不会把上一局的数据带进来。</li></ul></div>' +
+    '<div class="sect"><h2>地图</h2><ul class="plain">' +
+    '<li>GRAND MAP：12×8 格（1320×880 px），手绘 180° 旋转对称图。中央广场四角各有一个对角线开口，四角是带缺口的掩体房间，中部横墙把场地切成上下两条主街和一条环道。回合上限 75 秒。</li>' +
+    '<li>SMALL MAP：8×5 格（880×550 px），第一季沿用的小图，回合上限 60 秒。</li>' +
+    '<li>两张图都不存在只能进不能出的死胡同；出生点随机分配，彼此保持距离。</li></ul></div>';
+}
+
+function buildSpecPanel(md) { $('specText').textContent = SP.buildSpec(E, B, md || mapDef()); }
+
+async function copySpec() {
+  const text = $('specText').textContent, msg = $('copyMsg');
+  let done = false;
+  try { await navigator.clipboard.writeText(text); done = true; } catch (e) { /* fall through */ }
+  if (!done) {
+    try {
+      const ta = el('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:0;top:0;opacity:0;pointer-events:none' }); ta.value = text;
+      document.body.append(ta); ta.focus(); ta.select(); done = document.execCommand('copy'); ta.remove();
+    } catch (e) { done = false; }
+  }
+  if (done) msg.textContent = '已复制，直接粘贴给 AI 即可';
+  else {
+    const r = document.createRange(); r.selectNodeContents($('specText')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    msg.textContent = '浏览器不允许自动复制，文字已选中，请手动复制';
+  }
+  setTimeout(() => { msg.textContent = ''; }, 5000);
+}
+
+// ---------------------------------------------------------------- controls
+function syncControls() {
+  const g = S.game;
+  const label = S.mode === 'running' ? '暂停' : S.mode === 'paused' ? '继续' : (g && g.roundOver ? '下一局' : '开始');
+  $('bPlay').textContent = label;
+  $('bFast').textContent = S.fast ? '停止模拟' : '开始模拟';
+  $('cAuto').checked = S.auto;
+  $('iSeason').value = S.season; $('iSeed').value = S.seedInput;
+  $('iMap').value = S.mapKey;
+}
+
+function play() {
+  if (S.fast) return;
+  if (S.mode === 'running') { S.mode = 'paused'; syncControls(); return; }
+  if (S.mode === 'paused') {
+    S.mode = 'running'; syncControls();
+    if (S.game && S.game.roundOver && !S.pool && !S.nextTimer) beginRound(S.runToken).catch(onErr);
+    return;
+  }
+  stopAll();
+  const token = S.runToken; S.mode = 'running'; S.acc = 0; syncControls();
+  beginRound(token).then((ok) => { if (!ok && token === S.runToken) { S.mode = 'idle'; syncControls(); } }).catch(onErr);
+}
+function onErr(e) { console.error(e); toast('运行出错：' + (e && e.message || e)); }
+
+function startFast() {
+  if (S.fast) { S.fast.stopping = true; $('fastInfo').textContent = '打完当前这局后停止…'; return; }
+  const n = +$('sN').value || 10;
+  stopAll();
+  S.prevSpeed = S.speed; S.speed = 'max'; S.dirty = true; S.mode = 'running'; S.acc = 0;
+  S.fast = { total: n, done: 0, t0: performance.now(), stopping: false };
+  $('fastBar').hidden = false; updateFast(); syncControls();
+  const token = S.runToken;
+  beginRound(token).then((ok) => { if (!ok && token === S.runToken) finishFast(true); }).catch(onErr);
+}
+function updateFast() {
+  const f = S.fast; if (!f) return;
+  $('fastFill').style.width = Math.round(100 * f.done / f.total) + '%';
+  $('fastInfo').textContent = '已完成 ' + f.done + ' / ' + f.total + ' 局';
+}
+function finishFast(failed) {
+  const f = S.fast; S.fast = null;
+  S.speed = 1; S.mode = 'idle'; S.pool = null;
+  $('fastBar').hidden = true;
+  $('fastInfo').textContent = f && !failed ? '模拟完成：' + f.done + ' 局，用时 ' + f1((performance.now() - f.t0) / 1000) + ' 秒。结果在「数据」页' : '';
+  syncControls(); renderData();
+}
+
+function resetSeason() {
+  stopAll(); S.fast = null; $('fastBar').hidden = true; $('fastInfo').textContent = '';
+  S.mode = 'idle'; S.dirty = true; buildSeason(); $('log').textContent = '';
+  renderAll(); syncControls();
+}
+
+// something about the setup changed: rebuild now when idle, otherwise at the next round
+function changed() {
+  S.dirty = true;
+  if (S.mode === 'idle' && !S.fast) { buildSeason(); renderAll(); syncControls(); }
+  else toast('已保存，下一局起生效，赛季会重新开始');
+  persist();
+}
+
+function renderAll() { hud(); renderRounds(); renderData(); updateAllCards(); renderNotice(); }
+function renderNotice() {
+  const n = $('notice'), msgs = [];
+  if (S.noWorker) msgs.push('这个环境不允许创建沙盒线程，bot 无法运行。');
+  if (!S.game && !S.noWorker) msgs.push(S.bots.length ? '至少需要 2 个上场的可用 bot 才能开赛。' : '名单为空：到「Bot 名单」页添加 bot，或载入演示阵容。');
+  S.bots.forEach((b) => { if (b.active && b.noteLevel === 'bad' && b.note) msgs.push(b.name + '：' + b.note); });
+  n.hidden = !msgs.length; n.textContent = msgs.join(' ');
+}
+
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll('#tabs .tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+  document.querySelectorAll('.pane').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t));
+  persist();
+}
+
+function stageAspect() { const g = S.game || S.emptyGame; return g ? (g.map.width + R.Renderer.RAIL) / g.map.height : 1.6; }
+
+function fitStage() {
+  const stage = $('stage'), frame = $('frame');
+  if (!document.body.classList.contains('imm')) { stage.style.width = ''; frame.classList.remove('side'); return; }
+  const vw = innerWidth, vh = innerHeight, side = vw > vh * 1.25;
+  frame.classList.toggle('side', side);
+  const headH = frame.querySelector('.fhead').offsetHeight, scoreH = side ? 0 : $('score').offsetHeight;
+  const availW = vw - 24 - (side ? 138 : 0), availH = vh - 16 - headH - scoreH - 12;
+  stage.style.width = Math.max(120, Math.floor(Math.min(availW, availH * stageAspect()))) + 'px';
+}
+function toggleFull(on) {
+  const want = on == null ? !document.body.classList.contains('imm') : on;
+  document.body.classList.toggle('imm', want);
+  $('bExit').hidden = !want;
+  try { if (want) { const p = $('frameWrap').requestFullscreen && $('frameWrap').requestFullscreen(); if (p && p.catch) p.catch(() => {}); } else if (document.fullscreenElement) { const p = document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); } } catch (e) { /* optional */ }
+  fitStage(); resizeCanvas();
+}
+
+function resizeCanvas() {
+  const w = $('stage').clientWidth; if (!w) return;
+  S.renderer.resize(w, Math.min(window.devicePixelRatio || 1, 2.5));
+}
+
+// ---------------------------------------------------------------- main loop
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (ts - (S.lastTs || ts)) / 1000); S.lastTs = ts;
+  if (S.mode === 'running' && S.speed !== 'max') S.acc = Math.min(S.acc + dt * S.speed, 0.25);
+  if (S.mode === 'running' && S.pool && !S.busy && S.game) {
+    S.busy = true; const tk = S.runToken;
+    pump(tk).catch(onErr).then(() => { if (tk === S.runToken) S.busy = false; });
+  }
+  S.renderer.draw({
+    game: S.game || S.emptyGame, pal: S.pal, fx: S.fx, now: ts / 1000, banner: S.banner, paused: S.mode === 'paused',
+    hint: S.game ? '' : (S.bots.length ? '至少需要 2 个上场的可用 bot' : '名单为空 · 到「Bot 名单」页添加 bot，或载入演示阵容'),
+  });
+  if (ts - S.lastHud > 100) { S.lastHud = ts; hud(); }
+}
+
+async function workerSelfTest() {
+  try {
+    const u = URL.createObjectURL(new Blob(['postMessage(1)'], { type: 'text/javascript' }));
+    const w = new Worker(u);
+    await new Promise((res, rej) => { w.onmessage = () => res(); w.onerror = (e) => rej(e); setTimeout(() => rej(new Error('timeout')), 2500); });
+    w.terminate(); URL.revokeObjectURL(u);
+    return true;
+  } catch (e) { return false; }
+}
+
+async function init() {
+  S.reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  restore();
+  S.renderer = new R.Renderer($('cv'));
+  S.emptyGame = new E.Game({ slots: [{ id: 0, name: 'A' }, { id: 1, name: 'B' }], map: mapDef() });
+  const mapSel = $('iMap');
+  for (const [k, label] of MAP_OPTIONS) mapSel.append(el('option', { value: k, text: label }));
+  buildScoreboard(); buildBots(); buildRules(mapDef()); buildSpecPanel(mapDef());
+  document.querySelectorAll('#tabs .tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  $('bPlay').addEventListener('click', play);
+  $('bReset').addEventListener('click', () => { resetSeason(); toast('已开始新赛季'); });
+  $('bFull').addEventListener('click', () => toggleFull());
+  $('bExit').addEventListener('click', () => toggleFull(false));
+  $('cAuto').addEventListener('change', () => { S.auto = $('cAuto').checked; persist(); });
+  $('bFast').addEventListener('click', startFast);
+  $('bCopy').addEventListener('click', copySpec);
+  $('bAddBot').addEventListener('click', addBot);
+  $('bDemoRoster').addEventListener('click', loadDemoRoster);
+  $('bExport').addEventListener('click', exportArchive);
+  $('fImport').addEventListener('change', async () => {
+    const f = $('fImport').files && $('fImport').files[0];
+    if (f) await importArchive(f);
+    $('fImport').value = '';
+  });
+  $('bApply').addEventListener('click', () => {
+    S.season = Math.max(1, Math.min(999, Math.floor(+$('iSeason').value) || 1));
+    S.seedInput = $('iSeed').value.replace(/[^0-9]/g, '').slice(0, 10);
+    S.mapKey = $('iMap').value || 'grand';
+    persist(); resetSeason(); toast('已开始新赛季');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('imm')) toggleFull(false);
+    else if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); play(); }
+  });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('imm')) toggleFull(false); });
+  addEventListener('resize', () => { fitStage(); resizeCanvas(); });
+  if (window.ResizeObserver) new ResizeObserver(resizeCanvas).observe($('stage'));
+  setTab(S.tab); resizeCanvas();
+
+  S.noWorker = !(await workerSelfTest());
+  buildSeason(); renderAll(); syncControls();
+  requestAnimationFrame(frame);
+  if (!S.noWorker && S.game) play();
+}
+
+window.__tank = { S, E, B, play, checkBot, resetSeason, startFast, exportArchive, addBot };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+
+</script>
+
+</body></html>
